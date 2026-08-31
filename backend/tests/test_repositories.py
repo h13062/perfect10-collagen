@@ -75,9 +75,9 @@ def test_profile_find_by_email_is_case_insensitive():
 
 def test_product_find_by_identifier_tries_id_then_sku():
     db = fresh_db()
-    by_sku = db.products.find_by_identifier("COL-PEP-300")
+    by_sku = db.products.find_by_identifier("P10-MC-PEACH")
     assert by_sku is not None
-    assert db.products.find_by_identifier(by_sku["id"])["sku"] == "COL-PEP-300"
+    assert db.products.find_by_identifier(by_sku["id"])["sku"] == "P10-MC-PEACH"
     assert db.products.find_by_identifier("does-not-exist") is None
 
 
@@ -110,7 +110,8 @@ def test_seed_counts_are_realistic():
     db = fresh_db()
     assert len(db.profiles.list()) == 4
     assert len(db.customers.list()) == 11
-    assert len(db.products.list()) == 5
+    assert len(db.products.list()) == 10  # 8 Marine Collagen flavors + 2 lumiPEARL
+    assert sum(1 for p in db.products.list() if p["is_active"]) == 8
     assert len(db.sales.list()) >= 10
 
 

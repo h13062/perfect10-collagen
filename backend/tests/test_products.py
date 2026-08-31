@@ -30,7 +30,8 @@ def test_list_returns_active_seed_products_sorted_by_sku(client, h):
     resp = client.get("/api/products", headers=h)
     assert resp.status_code == 200
     body = resp.json()
-    assert len(body) == 5
+    assert len(body) == 8  # 8 active Marine Collagen flavors (lumiPEARL is inactive)
+    assert all(p["sku"].startswith("P10-MC-") for p in body)
     assert [p["sku"] for p in body] == sorted(p["sku"] for p in body)
     assert all("is_low_stock" in p for p in body)
 

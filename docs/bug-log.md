@@ -69,3 +69,11 @@ One line per real bug found and fixed: symptom -> root cause -> fix.
   rep/customer/product → log sale → dashboard + commission report) passed
   first run from a clean seed. Two failures during E2E scripting were the script
   passing a token as a positional `body` arg, not app bugs.
+
+## Post-sprint — product catalog
+
+- **Seed catalog replaced with the real product line** (from the storefront
+  theme): 8 Marine Collagen flavors at $150 / box + 2 lumiPEARL SKUs seeded
+  inactive. `_seed_sales` now draws only from active products so it can't book a
+  sale against a "coming soon" SKU. Updated three tests that hard-coded the old
+  count / SKU (`test_repositories`, `test_products`). All 134 still green.

@@ -102,53 +102,63 @@ def _seed_customers(db: MockDB) -> list[str]:
     return ids
 
 
+# Perfect 10 Marine Collagen (by Dr Dumore) — a ready-to-drink marine collagen
+# line. One SKU per flavor; sold as a BOX of 30 single-serve 50 ml pouches
+# (10 g hydrolyzed Type I marine collagen + bird's nest + multivitamin / pouch).
+# Retail is $150.00 / box (from the storefront). A sale's `quantity` = boxes.
+#
+# Flavors confirmed on the storefront: California Peach, Alishan Lychee,
+# Matcha Latte. The rest are placeholders in the same style — replace with the
+# real names once known.
+_MARINE_COLLAGEN_FLAVORS = [
+    ("PEACH", "California Peach", 420),      # confirmed
+    ("LYCHEE", "Alishan Lychee", 380),       # confirmed
+    ("MATCHA", "Matcha Latte", 95),          # confirmed
+    ("YUZU", "Yuzu Honey", 320),             # placeholder
+    ("MANGO", "Mango Pomelo", 260),          # placeholder
+    ("OSMANTHUS", "Osmanthus Oolong", 160),  # placeholder
+    ("PANDAN", "Coconut Pandan", 40),        # placeholder — seeded low for the demo
+    ("ROSELLE", "Roselle Hibiscus", 210),    # placeholder
+]
+
+# lumiPEARL — marine collagen + cultured pearl extract. "Coming soon" on the
+# storefront, so seeded inactive with no stock.
+_LUMIPEARL_FLAVORS = [
+    ("PEACH", "California Peach"),
+    ("MATCHA", "Matcha Latte"),
+]
+
+
 def _seed_products(db: MockDB) -> list[dict]:
-    products = [
-        {
-            "sku": "COL-PEP-300",
-            "name": "Collagen Peptides Powder 300g",
-            "cost_price": 12.50,
-            "sale_price": 34.99,
-            "stock_qty": 140,
-            "low_stock_threshold": 25,
-        },
-        {
-            "sku": "COL-MAR-250",
-            "name": "Marine Collagen Powder 250g",
-            "cost_price": 16.00,
-            "sale_price": 44.99,
-            "stock_qty": 80,
-            "low_stock_threshold": 20,
-        },
-        {
-            "sku": "COL-CAP-120",
-            "name": "Collagen Capsules 120ct",
-            "cost_price": 7.25,
-            "sale_price": 24.99,
-            "stock_qty": 220,
-            "low_stock_threshold": 40,
-        },
-        {
-            "sku": "COL-BEV-12",
-            "name": "Collagen Beauty Drink 12-pack",
-            "cost_price": 19.00,
-            "sale_price": 49.99,
-            "stock_qty": 30,
-            "low_stock_threshold": 24,
-        },
-        {
-            "sku": "COL-GUM-60",
-            "name": "Collagen Gummies 60ct",
-            "cost_price": 6.10,
-            "sale_price": 21.99,
-            "stock_qty": 110,
-            "low_stock_threshold": 30,
-        },
-    ]
-    created = []
-    for row in products:
-        row["is_active"] = True
-        created.append(db.products.create(row))
+    created: list[dict] = []
+    for code, flavor, stock in _MARINE_COLLAGEN_FLAVORS:
+        created.append(
+            db.products.create(
+                {
+                    "sku": f"P10-MC-{code}",
+                    "name": f"Perfect 10 Marine Collagen — {flavor}",
+                    "cost_price": 45.00,
+                    "sale_price": 150.00,
+                    "stock_qty": stock,
+                    "low_stock_threshold": 48,
+                    "is_active": True,
+                }
+            )
+        )
+    for code, flavor in _LUMIPEARL_FLAVORS:
+        created.append(
+            db.products.create(
+                {
+                    "sku": f"P10-LP-{code}",
+                    "name": f"Perfect 10 lumiPEARL — {flavor}",
+                    "cost_price": 54.00,
+                    "sale_price": 168.00,
+                    "stock_qty": 0,
+                    "low_stock_threshold": 48,
+                    "is_active": False,  # not launched yet
+                }
+            )
+        )
     return created
 
 
@@ -156,6 +166,7 @@ def _seed_sales(db: MockDB, customer_ids: list[str], products: list[dict]) -> No
     rng = random.Random(42)
     today = date.today()
     rep_ids = [REP_DANA, REP_MILES, REP_PRIYA]
+    sellable = [p for p in products if p.get("is_active")]
 
     order_seq = 1000
     for day_offset in range(21, 0, -1):
@@ -168,7 +179,7 @@ def _seed_sales(db: MockDB, customer_ids: list[str], products: list[dict]) -> No
             customer_id = rng.choice(customer_ids)
             # 1-2 line items per order
             for _ in range(rng.randint(1, 2)):
-                product = rng.choice(products)
+                product = rng.choice(sellable)
                 live = db.products.get(product["id"])
                 if live is None or live["stock_qty"] <= 0:
                     continue

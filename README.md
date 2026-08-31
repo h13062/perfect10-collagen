@@ -1,11 +1,17 @@
 # Collagen Sales CRM
 
-A small, standalone full-stack CRM for a collagen supplement product line:
-a commission-paid sales team, a customer list, product/inventory, sales history,
-and a dashboard.
+A small, standalone full-stack CRM for the **Perfect 10 Marine Collagen** line
+(by Dr Dumore): a commission-paid sales team, a customer list, product /
+inventory, sales history, and a dashboard.
+
+The product is a ready-to-drink marine collagen sold as a **box of 30
+single-serve pouches** ($150 retail), in eight flavors, with a second formula
+(**lumiPEARL**, marine collagen + pearl extract) not yet launched. A sale's
+`quantity` is a count of **boxes** — the unit the commission tiers count.
 
 This project is **self-contained** — it does not read from or write to any other
-codebase or database.
+codebase or database. (The storefront theme at `../perfect10-theme` was used only
+as a reference for the product catalog and visual identity.)
 
 ## Tech stack
 
@@ -86,8 +92,8 @@ The admin email/password can be overridden via `SEED_ADMIN_EMAIL` /
 ## Commission model
 
 One shared **marginal (progressive)** schedule for every rep, keyed on the rep's
-**box volume for the calendar month** of the sale (a "box" = one unit of
-`quantity`):
+**box volume for the calendar month** of the sale (a box = 30 pouches; a sale's
+`quantity` is a box count):
 
 | Month-to-date boxes | Rate |
 | ------------------- | ---- |
@@ -111,10 +117,15 @@ month re-tiers the rest. Only `unit_price` is snapshotted at sale time.
 Where the brief left something open, the simplest reasonable call was made and
 recorded here (rather than blocking):
 
-- **Style reference project was not available** in this workspace, so the design
-  system was implemented directly from the spec's token table. The spec did not
-  define an **accent color**; `#14B8A6` (teal) is used for primary actions,
-  links, and chart series.
+- **Design system** was implemented from the spec's token table (dark slate +
+  a `#14B8A6` teal accent, which the spec left open). The Perfect 10 storefront
+  theme (`../perfect10-theme`: deep navy `#050B14`, aqua `#6FE3FF`, Fraunces /
+  Hanken Grotesk / Geist Mono) is a closer visual match and can be adopted as a
+  follow-up — it is token-level, so components would not change.
+- **Product catalog** mirrors the storefront: 8 Marine Collagen flavors
+  ($150 / box) + 2 lumiPEARL SKUs seeded inactive ("coming soon"). Three flavor
+  names are confirmed (California Peach, Alishan Lychee, Matcha Latte); the other
+  five are placeholders, flagged in `app/seed.py`.
 - **Soft-delete flag.** `customers`, `products`, **and `profiles`** carry an
   `is_active` boolean (the brief's field list omits it, but its "soft-delete
   customers/products" instruction requires it; profiles get the same treatment
