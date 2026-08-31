@@ -20,3 +20,10 @@ One line per real bug found and fixed: symptom -> root cause -> fix.
   and seeding hashes 4 passwords with bcrypt at cost factor 12. Fix: made the
   work factor configurable (`bcrypt_rounds`, default 12) and set
   `BCRYPT_ROUNDS=4` in `tests/conftest.py`. Suite now runs in <1s.
+
+## Sprint 2
+
+- No functional bugs surfaced. End-to-end CRUD (login → add/edit/soft-delete
+  customer, add/restock/edit product, duplicate-SKU rejection, low-stock route)
+  passed on the first run through the Vite dev proxy. Noted here so the log
+  reflects that the checkpoint was exercised, not skipped.

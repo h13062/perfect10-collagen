@@ -107,13 +107,34 @@ recorded here (rather than blocking):
 - **`SalePublic`** includes computed `line_total` and `commission_amount` on
   read as a convenience; they are not stored.
 - **Bleeding-edge toolchain.** This environment has Python 3.14 / Node 25 /
-  Vite 8 / React 19 / Tailwind 4. Backend deps are pinned in
+  Vite 8 / React 19 / Tailwind 4 / react-router 7. Backend deps are pinned in
   `requirements.txt` to the versions that were tested.
+- **Customers & products are editable by any authenticated user** (rep or
+  admin); the brief did not restrict who manages them. Soft-delete is exposed as
+  "Deactivate", with a "Reactivate" action on inactive rows.
+- **Domain errors** are raised as typed exceptions (`app/services/errors.py`)
+  and mapped to HTTP status codes by one handler in `app/main.py`, so route
+  handlers stay thin.
+
+## Frontend routes (so far)
+
+| Route         | Page       | Notes                                      |
+| ------------- | ---------- | ------------------------------------------ |
+| `/login`      | Login      | public                                     |
+| `/customers`  | Customers  | table + add/edit modal, search, soft-delete |
+| `/inventory`  | Inventory  | table + add/edit/restock, low-stock flag   |
+| `/`, `*`      | →          | redirect to `/customers` (Dashboard lands in Sprint 4) |
+
+Theme toggle (dark default) lives in the top bar; choice persists in
+`localStorage`. The JWT is stored in `localStorage` and attached by the API
+client in `src/lib/api.ts`, which also exposes `apiGetOptional()` (404 → `null`).
 
 ## Sprint status
 
 - [x] **Sprint 1** — Foundations, mock data layer, auth. `pytest` green (29 tests).
-- [ ] Sprint 2 — Customers & Inventory
+- [x] **Sprint 2** — Customers & Inventory. Full CRUD for both entities, Login +
+  Layout + protected routes + API client, Customers & Inventory pages.
+  `pytest` green (61 tests); end-to-end CRUD verified through the Vite proxy.
 - [ ] Sprint 3 — Sales & commission logic
 - [ ] Sprint 4 — Dashboard & commissions report
 - [ ] Sprint 5 — Full pass & demo-ready

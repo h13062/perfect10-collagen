@@ -118,6 +118,7 @@ class ProductPublic(ProductBase):
     id: str
     is_active: bool
     is_low_stock: bool
+    created_at: str
 
 
 # --------------------------------------------------------------------------- #

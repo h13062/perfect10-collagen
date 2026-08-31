@@ -4,13 +4,15 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.repositories.memory import get_db
-from app.routers import auth, profiles
+from app.routers import auth, customers, products, profiles
 from app.seed import seed_database
+from app.services.errors import ServiceError
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -33,11 +35,21 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.exception_handler(ServiceError)
+async def _service_error_handler(_request: Request, exc: ServiceError) -> JSONResponse:
+    """Map domain exceptions to HTTP responses so routers stay thin."""
+    logger.info("ServiceError (%d): %s", exc.status_code, exc)
+    return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
+
+
 # Static-prefix routers are included before any that share a prefix with a
 # parameterized route (see docs/bug-log.md - route ordering pitfall).
 API_PREFIX = "/api"
 app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(profiles.router, prefix=API_PREFIX)
+app.include_router(customers.router, prefix=API_PREFIX)
+app.include_router(products.router, prefix=API_PREFIX)
 
 
 @app.get("/api/health", tags=["meta"])
