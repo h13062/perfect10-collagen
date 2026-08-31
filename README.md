@@ -50,38 +50,75 @@ docs/
 
 ## Running it
 
-### Backend
+You need **two terminals** — one for the API, one for the web app. No database,
+no Docker: the backend seeds itself in memory on every start.
+
+**Prerequisites:** Python 3.12+ and Node 20+ (developed on Python 3.14 / Node 25).
+
+> **Shortcut (Windows):** after the one-time setup below, run `.\run-dev.ps1`
+> from the repo root — it opens both servers in separate windows.
+
+### 1. Backend API → http://localhost:8000
+
+First time only — create the virtualenv and install dependencies:
+
+```powershell
+# from the repo root, in PowerShell (Windows)
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+<details><summary>macOS / Linux equivalent</summary>
 
 ```bash
 cd backend
-python -m venv .venv
-.venv\Scripts\activate           # Windows;  source .venv/bin/activate on macOS/Linux
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-copy .env.example .env            # cp on macOS/Linux
-uvicorn app.main:app --reload     # http://localhost:8000  (docs at /docs)
+```
+</details>
+
+Then, every time you want to run it:
+
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1          # activates the venv for this terminal
+uvicorn app.main:app --reload
 ```
 
-The in-memory store is re-seeded every time the server starts. That is expected
-for this phase.
+Interactive API docs are at http://localhost:8000/docs. A `.env` file is
+optional — `backend/.env.example` shows the settings you can override (JWT
+secret, token lifetime, seed admin credentials); the defaults work out of the box.
 
-### Frontend
+> If PowerShell blocks `Activate.ps1`, either run
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or skip activation
+> and call the venv directly: `.\.venv\Scripts\python -m uvicorn app.main:app --reload`.
 
-```bash
+### 2. Frontend web app → http://localhost:5173
+
+In a **second terminal**:
+
+```powershell
 cd frontend
-npm install
-copy .env.example .env            # cp on macOS/Linux
-npm run dev                       # http://localhost:5173
+npm install        # first time only
+npm run dev
 ```
 
-The Vite dev server proxies `/api/*` to `http://localhost:8000`, so run the
-backend alongside it.
+Open http://localhost:5173. The Vite dev server proxies `/api/*` to the backend
+on port 8000, so keep terminal 1 running. Sign in with the seeded admin
+(`admin@collagencrm.com` / `admin1234` — see the table below).
 
 ### Tests
 
-```bash
+```powershell
 cd backend
-.venv\Scripts\python -m pytest
+.\.venv\Scripts\Activate.ps1
+pytest
 ```
+
+136 tests, ~4 seconds. `pytest` re-seeds a fresh in-memory store per test.
 
 ## Default accounts (seeded)
 
