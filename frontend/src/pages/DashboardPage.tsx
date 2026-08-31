@@ -53,6 +53,14 @@ export function DashboardPage() {
   const fmt = (v: number, metric: SeriesMetric | LeaderMetric) =>
     metric === 'units' ? String(v) : currency(v)
 
+  // Recharts styles its tooltip box via a prop, not a class.
+  const tooltipStyle = {
+    background: colors.tooltipBg,
+    border: `1px solid ${colors.tooltipBorder}`,
+    borderRadius: 8,
+    color: colors.tooltipText,
+  }
+
   return (
     <div className="space-y-5">
       <div>
@@ -117,12 +125,7 @@ export function DashboardPage() {
                     tickFormatter={(v: number) => fmt(v, seriesMetric)}
                   />
                   <Tooltip
-                    contentStyle={{
-                      background: colors.tooltipBg,
-                      border: `1px solid ${colors.tooltipBorder}`,
-                      borderRadius: 8,
-                      color: colors.tooltipText,
-                    }}
+                    contentStyle={tooltipStyle}
                     labelFormatter={(d) => shortDate(String(d))}
                     formatter={(v) => [fmt(Number(v), seriesMetric), METRIC_LABEL[seriesMetric]]}
                   />
@@ -172,12 +175,7 @@ export function DashboardPage() {
                   />
                   <Tooltip
                     cursor={{ fill: colors.grid, opacity: 0.3 }}
-                    contentStyle={{
-                      background: colors.tooltipBg,
-                      border: `1px solid ${colors.tooltipBorder}`,
-                      borderRadius: 8,
-                      color: colors.tooltipText,
-                    }}
+                    contentStyle={tooltipStyle}
                     formatter={(v) => [fmt(Number(v), leaderMetric), METRIC_LABEL[leaderMetric]]}
                   />
                   <Bar dataKey={leaderMetric} radius={[0, 4, 4, 0]}>
