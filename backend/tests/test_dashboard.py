@@ -98,7 +98,8 @@ def test_profit_uses_the_cost_snapshotted_at_sale_time(client, db, h):
     product = client.post(
         "/api/products",
         headers=h,
-        json={"sku": "DASH-1", "name": "Dash", "cost_price": 10.0, "sale_price": 100.0,
+        json={"sku": "DASH-1", "name": "Dash", "cost_price": 10.0,
+              "wholesale_price": 100.0, "retail_price": 140.0,
               "stock_qty": 100, "low_stock_threshold": 1},
     ).json()
     client.post(

@@ -429,9 +429,10 @@ function LogSaleForm({
 
       {product && (
         <p className="text-xs text-content-muted">
-          Line total {currency(product.sale_price * (Number.isFinite(qty) ? qty : 0))} · unit price
-          {' '}{currency(product.sale_price)} is snapshotted at sale time. Commission depends on the
-          rep's month-to-date boxes.
+          Books at wholesale {currency(product.wholesale_price)}/box (retail{' '}
+          {currency(product.retail_price)}) · line total{' '}
+          {currency(product.wholesale_price * (Number.isFinite(qty) ? qty : 0))}. Unit price is
+          snapshotted; commission depends on the rep's month-to-date boxes.
         </p>
       )}
       {error && <ErrorNote message={error} />}

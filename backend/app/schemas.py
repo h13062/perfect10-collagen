@@ -92,8 +92,9 @@ class CustomerPublic(CustomerBase):
 class ProductBase(BaseModel):
     sku: str = Field(min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=160)
-    cost_price: float = Field(ge=0)
-    sale_price: float = Field(ge=0)
+    cost_price: float = Field(ge=0, description="Landed cost per box")
+    wholesale_price: float = Field(ge=0, description="Price a rep sells to an account at")
+    retail_price: float = Field(ge=0, description="Storefront / MSRP per box")
     stock_qty: int = Field(ge=0, default=0)
     low_stock_threshold: int = Field(ge=0, default=10)
 
@@ -106,7 +107,8 @@ class ProductUpdate(BaseModel):
     sku: Optional[str] = Field(default=None, min_length=1, max_length=40)
     name: Optional[str] = Field(default=None, min_length=1, max_length=160)
     cost_price: Optional[float] = Field(default=None, ge=0)
-    sale_price: Optional[float] = Field(default=None, ge=0)
+    wholesale_price: Optional[float] = Field(default=None, ge=0)
+    retail_price: Optional[float] = Field(default=None, ge=0)
     stock_qty: Optional[int] = Field(default=None, ge=0)
     low_stock_threshold: Optional[int] = Field(default=None, ge=0)
     is_active: Optional[bool] = None

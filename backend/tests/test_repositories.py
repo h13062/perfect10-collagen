@@ -8,7 +8,10 @@ PROFILE_FIELDS = {
     "id", "role", "name", "email", "commission_pct", "password_hash", "is_active", "created_at",
 }
 CUSTOMER_FIELDS = {"id", "name", "email", "phone", "assigned_rep_id", "notes", "created_at", "is_active"}
-PRODUCT_FIELDS = {"id", "sku", "name", "cost_price", "sale_price", "stock_qty", "low_stock_threshold", "is_active", "created_at"}
+PRODUCT_FIELDS = {
+    "id", "sku", "name", "cost_price", "wholesale_price", "retail_price",
+    "stock_qty", "low_stock_threshold", "is_active", "created_at",
+}
 # commission is computed live (tier schedule), not stored on the row.
 # unit_price and unit_cost are snapshotted so line totals / profit stay stable.
 SALE_FIELDS = {

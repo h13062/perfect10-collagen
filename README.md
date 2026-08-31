@@ -5,9 +5,15 @@ A small, standalone full-stack CRM for the **Perfect 10 Marine Collagen** line
 inventory, sales history, and a dashboard.
 
 The product is a ready-to-drink marine collagen sold as a **box of 30
-single-serve pouches** ($150 retail), in eight flavors, with a second formula
-(**lumiPEARL**, marine collagen + pearl extract) not yet launched. A sale's
-`quantity` is a count of **boxes** — the unit the commission tiers count.
+single-serve pouches**, in eight flavors, with a second formula (**lumiPEARL**,
+marine collagen + pearl extract) not yet launched. A sale's `quantity` is a
+count of **boxes** — the unit the commission tiers count.
+
+**Pricing is three-tier**: `cost_price` (landed cost), `wholesale_price` (what a
+rep sells to an account at), and `retail_price` (storefront / MSRP). Marine
+Collagen is $45 / $105 / $150 per box. **A sale books at the wholesale price** —
+that is what `unit_price` snapshots, and what revenue, profit, and commission are
+computed from.
 
 This project is **self-contained** — it does not read from or write to any other
 codebase or database. (The storefront theme at `../perfect10-theme` was used only
@@ -123,9 +129,14 @@ recorded here (rather than blocking):
   Hanken Grotesk / Geist Mono) is a closer visual match and can be adopted as a
   follow-up — it is token-level, so components would not change.
 - **Product catalog** mirrors the storefront: 8 Marine Collagen flavors
-  ($150 / box) + 2 lumiPEARL SKUs seeded inactive ("coming soon"). Three flavor
-  names are confirmed (California Peach, Alishan Lychee, Matcha Latte); the other
-  five are placeholders, flagged in `app/seed.py`.
+  ($45 cost / $105 wholesale / $150 retail per box) + 2 lumiPEARL SKUs seeded
+  inactive ("coming soon"). Three flavor names are confirmed (California Peach,
+  Alishan Lychee, Matcha Latte); the other five are placeholders, flagged in
+  `app/seed.py`.
+- **Reps sell at wholesale.** `sales.unit_price` snapshots `product.wholesale_price`
+  (not retail); revenue, `line_profit`, and commission all run on the wholesale
+  figure. `retail_price` is carried for reference only. The commission schedule
+  itself is unchanged — one shared marginal ladder, pooled across all products.
 - **Soft-delete flag.** `customers`, `products`, **and `profiles`** carry an
   `is_active` boolean (the brief's field list omits it, but its "soft-delete
   customers/products" instruction requires it; profiles get the same treatment

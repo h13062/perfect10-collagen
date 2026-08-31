@@ -14,7 +14,8 @@ def _new_product(client, h, **overrides):
         "sku": "TEST-1",
         "name": "Test Product",
         "cost_price": 5.0,
-        "sale_price": 10.0,
+        "wholesale_price": 8.0,
+        "retail_price": 10.0,
         "stock_qty": 50,
         "low_stock_threshold": 10,
     }
@@ -66,6 +67,12 @@ def test_create_product(client, h):
     assert body["id"]
     assert body["is_active"] is True
     assert body["is_low_stock"] is True  # 3 <= 5
+    assert body["wholesale_price"] == 8.0 and body["retail_price"] == 10.0
+
+
+def test_create_product_requires_both_prices(client, h):
+    payload = {"sku": "NOPRICE-1", "name": "x", "cost_price": 5.0, "retail_price": 10.0}
+    assert client.post("/api/products", headers=h, json=payload).status_code == 422
 
 
 def test_create_duplicate_sku_is_conflict(client, h):
@@ -77,11 +84,12 @@ def test_create_duplicate_sku_is_conflict(client, h):
 def test_update_product_price_persists(client, h):
     created = _new_product(client, h, sku="UP-1").json()
     resp = client.patch(
-        f"/api/products/{created['id']}", headers=h, json={"sale_price": 99.0}
+        f"/api/products/{created['id']}", headers=h, json={"wholesale_price": 99.0, "retail_price": 140.0}
     )
     assert resp.status_code == 200
-    assert resp.json()["sale_price"] == 99.0
-    assert client.get(f"/api/products/{created['id']}", headers=h).json()["sale_price"] == 99.0
+    assert resp.json()["wholesale_price"] == 99.0
+    again = client.get(f"/api/products/{created['id']}", headers=h).json()
+    assert again["wholesale_price"] == 99.0 and again["retail_price"] == 140.0
 
 
 def test_update_to_existing_sku_is_conflict(client, h):

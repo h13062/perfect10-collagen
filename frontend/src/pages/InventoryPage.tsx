@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../lib/api'
 import { useResource } from '../lib/useResource'
-import { currency } from '../lib/format'
+import { currency, percent } from '../lib/format'
 import type { Product } from '../types'
 import {
   Badge,
@@ -22,7 +22,8 @@ interface FormValues {
   sku: string
   name: string
   cost_price: string
-  sale_price: string
+  wholesale_price: string
+  retail_price: string
   stock_qty: string
   low_stock_threshold: string
 }
@@ -31,7 +32,8 @@ const EMPTY: FormValues = {
   sku: '',
   name: '',
   cost_price: '',
-  sale_price: '',
+  wholesale_price: '',
+  retail_price: '',
   stock_qty: '0',
   low_stock_threshold: '10',
 }
@@ -41,7 +43,8 @@ function toForm(p: Product): FormValues {
     sku: p.sku,
     name: p.name,
     cost_price: String(p.cost_price),
-    sale_price: String(p.sale_price),
+    wholesale_price: String(p.wholesale_price),
+    retail_price: String(p.retail_price),
     stock_qty: String(p.stock_qty),
     low_stock_threshold: String(p.low_stock_threshold),
   }
@@ -52,10 +55,18 @@ function toPayload(v: FormValues) {
     sku: v.sku.trim(),
     name: v.name.trim(),
     cost_price: Number(v.cost_price),
-    sale_price: Number(v.sale_price),
+    wholesale_price: Number(v.wholesale_price),
+    retail_price: Number(v.retail_price),
     stock_qty: Number(v.stock_qty),
     low_stock_threshold: Number(v.low_stock_threshold),
   }
+}
+
+/** Gross margin on wholesale revenue, as a %. */
+function marginPct(p: Product): number {
+  return p.wholesale_price > 0
+    ? ((p.wholesale_price - p.cost_price) / p.wholesale_price) * 100
+    : 0
 }
 
 export function InventoryPage() {
@@ -141,7 +152,9 @@ export function InventoryPage() {
               <Th>SKU</Th>
               <Th>Name</Th>
               <Th className="text-right">Cost</Th>
-              <Th className="text-right">Price</Th>
+              <Th className="text-right">Wholesale</Th>
+              <Th className="text-right">Retail</Th>
+              <Th className="text-right">Margin</Th>
               <Th className="text-right">Stock</Th>
               <Th>Status</Th>
               <Th className="text-right">Actions</Th>
@@ -153,7 +166,9 @@ export function InventoryPage() {
               <Td className="font-mono text-xs">{p.sku}</Td>
               <Td className="font-medium">{p.name}</Td>
               <Td className="text-right text-content-secondary">{currency(p.cost_price)}</Td>
-              <Td className="text-right">{currency(p.sale_price)}</Td>
+              <Td className="text-right font-medium">{currency(p.wholesale_price)}</Td>
+              <Td className="text-right text-content-secondary">{currency(p.retail_price)}</Td>
+              <Td className="text-right text-content-secondary">{percent(marginPct(p))}</Td>
               <Td className="text-right">
                 {p.stock_qty}
                 <span className="ml-1 text-xs text-content-muted">/ {p.low_stock_threshold}</span>
@@ -269,7 +284,11 @@ function ProductForm({
       setError('SKU and name are required.')
       return
     }
-    if (Number(values.sale_price) < 0 || Number(values.cost_price) < 0) {
+    if (
+      Number(values.wholesale_price) < 0 ||
+      Number(values.retail_price) < 0 ||
+      Number(values.cost_price) < 0
+    ) {
       setError('Prices cannot be negative.')
       return
     }
@@ -298,7 +317,7 @@ function ProductForm({
             onChange={(e) => set('name', e.target.value)}
           />
         </Field>
-        <Field label="Cost price" htmlFor="p-cost">
+        <Field label="Cost price" htmlFor="p-cost" hint="Landed cost per box">
           <Input
             id="p-cost"
             type="number"
@@ -308,14 +327,24 @@ function ProductForm({
             onChange={(e) => set('cost_price', e.target.value)}
           />
         </Field>
-        <Field label="Sale price" htmlFor="p-price">
+        <Field label="Wholesale price" htmlFor="p-wholesale" hint="Reps sell to accounts at this">
           <Input
-            id="p-price"
+            id="p-wholesale"
             type="number"
             step="0.01"
             min="0"
-            value={values.sale_price}
-            onChange={(e) => set('sale_price', e.target.value)}
+            value={values.wholesale_price}
+            onChange={(e) => set('wholesale_price', e.target.value)}
+          />
+        </Field>
+        <Field label="Retail price" htmlFor="p-retail" hint="Storefront / MSRP">
+          <Input
+            id="p-retail"
+            type="number"
+            step="0.01"
+            min="0"
+            value={values.retail_price}
+            onChange={(e) => set('retail_price', e.target.value)}
           />
         </Field>
         {withStock && (

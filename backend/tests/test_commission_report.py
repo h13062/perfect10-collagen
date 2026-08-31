@@ -72,7 +72,8 @@ def test_controlled_marginal_scenario(client, db, h):
     product = client.post(
         "/api/products",
         headers=h,
-        json={"sku": "REP-1", "name": "Rep", "cost_price": 1.0, "sale_price": 100.0,
+        json={"sku": "REP-1", "name": "Rep", "cost_price": 1.0,
+              "wholesale_price": 100.0, "retail_price": 150.0,
               "stock_qty": 200, "low_stock_threshold": 1},
     ).json()
     # 60 boxes in one clean month: 15@10% + 34@15% + 11@22% of $100/box

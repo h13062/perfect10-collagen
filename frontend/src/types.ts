@@ -28,7 +28,8 @@ export interface Product {
   sku: string
   name: string
   cost_price: number
-  sale_price: number
+  wholesale_price: number // what reps sell to accounts at — a sale books at this
+  retail_price: number // storefront / MSRP
   stock_qty: number
   low_stock_threshold: number
   is_active: boolean

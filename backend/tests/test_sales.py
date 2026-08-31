@@ -36,8 +36,10 @@ def _log(client, headers, product_id, customer_id, quantity, **extra):
 
 
 def _big_product(db, stock=500, price=100.0):
+    # `price` is the wholesale price — what a sale books at.
     return db.products.create(
-        {"sku": f"BIG-{stock}-{price}", "name": "Bulk", "cost_price": 1.0, "sale_price": price,
+        {"sku": f"BIG-{stock}-{price}", "name": "Bulk", "cost_price": 1.0,
+         "wholesale_price": price, "retail_price": price * 1.4,
          "stock_qty": stock, "low_stock_threshold": 1, "is_active": True}
     )
 
@@ -84,14 +86,21 @@ def test_exact_stock_is_allowed(client, db, rep_h, a_customer):
 def test_unit_price_is_snapshotted_at_sale_time(client, db, rep_h, admin_h, a_customer, a_product):
     resp = _log(client, rep_h, a_product["id"], a_customer, 2)
     sale = resp.json()
-    assert sale["unit_price"] == a_product["sale_price"]
-    assert sale["line_total"] == pytest.approx(a_product["sale_price"] * 2, rel=1e-6)
+    # a sale books at the wholesale price
+    assert sale["unit_price"] == a_product["wholesale_price"]
+    assert sale["line_total"] == pytest.approx(a_product["wholesale_price"] * 2, rel=1e-6)
 
-    client.patch(f"/api/products/{a_product['id']}", headers=admin_h, json={"sale_price": 999.0})
+    client.patch(f"/api/products/{a_product['id']}", headers=admin_h, json={"wholesale_price": 999.0})
 
     refetched = client.get(f"/api/sales/{sale['id']}", headers=rep_h).json()
-    assert refetched["unit_price"] == a_product["sale_price"]
+    assert refetched["unit_price"] == a_product["wholesale_price"]
     assert refetched["line_total"] == sale["line_total"]
+
+
+def test_sale_books_at_wholesale_not_retail(client, db, rep_h, a_customer, a_product):
+    assert a_product["wholesale_price"] != a_product["retail_price"]
+    sale = _log(client, rep_h, a_product["id"], a_customer, 1).json()
+    assert sale["unit_price"] == a_product["wholesale_price"]
 
 
 # --------------------------------------------------------------------------- #

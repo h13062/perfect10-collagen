@@ -141,7 +141,7 @@ def log_sale(db: MockDB, payload: SaleCreate, acting_user: ProfilePublic) -> Rec
             "rep_id": rep_id,
             "sale_date": (payload.sale_date or date.today()).isoformat(),
             "quantity": payload.quantity,
-            "unit_price": product["sale_price"],  # snapshot
+            "unit_price": product["wholesale_price"],  # snapshot — reps sell at wholesale
             "unit_cost": product["cost_price"],  # snapshot
         }
     )

@@ -105,7 +105,10 @@ def _seed_customers(db: MockDB) -> list[str]:
 # Perfect 10 Marine Collagen (by Dr Dumore) — a ready-to-drink marine collagen
 # line. One SKU per flavor; sold as a BOX of 30 single-serve 50 ml pouches
 # (10 g hydrolyzed Type I marine collagen + bird's nest + multivitamin / pouch).
-# Retail is $150.00 / box (from the storefront). A sale's `quantity` = boxes.
+#
+# Pricing per box: retail (storefront) $150, wholesale (rep -> account) $105,
+# landed cost $45. Reps sell at wholesale, so a sale's unit_price snapshots the
+# wholesale price and commission/revenue run on that. `quantity` = boxes.
 #
 # Flavors confirmed on the storefront: California Peach, Alishan Lychee,
 # Matcha Latte. The rest are placeholders in the same style — replace with the
@@ -138,7 +141,8 @@ def _seed_products(db: MockDB) -> list[dict]:
                     "sku": f"P10-MC-{code}",
                     "name": f"Perfect 10 Marine Collagen — {flavor}",
                     "cost_price": 45.00,
-                    "sale_price": 150.00,
+                    "wholesale_price": 105.00,
+                    "retail_price": 150.00,
                     "stock_qty": stock,
                     "low_stock_threshold": 48,
                     "is_active": True,
@@ -152,7 +156,8 @@ def _seed_products(db: MockDB) -> list[dict]:
                     "sku": f"P10-LP-{code}",
                     "name": f"Perfect 10 lumiPEARL — {flavor}",
                     "cost_price": 54.00,
-                    "sale_price": 168.00,
+                    "wholesale_price": 118.00,
+                    "retail_price": 168.00,
                     "stock_qty": 0,
                     "low_stock_threshold": 48,
                     "is_active": False,  # not launched yet
@@ -192,7 +197,7 @@ def _seed_sales(db: MockDB, customer_ids: list[str], products: list[dict]) -> No
                         "rep_id": rep_id,
                         "sale_date": sale_day.isoformat(),
                         "quantity": quantity,
-                        "unit_price": product["sale_price"],  # snapshot; commission is computed
+                        "unit_price": product["wholesale_price"],  # wholesale snapshot
                         "unit_cost": product["cost_price"],  # snapshot
                     }
                 )

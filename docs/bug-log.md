@@ -73,7 +73,17 @@ One line per real bug found and fixed: symptom -> root cause -> fix.
 ## Post-sprint — product catalog
 
 - **Seed catalog replaced with the real product line** (from the storefront
-  theme): 8 Marine Collagen flavors at $150 / box + 2 lumiPEARL SKUs seeded
-  inactive. `_seed_sales` now draws only from active products so it can't book a
-  sale against a "coming soon" SKU. Updated three tests that hard-coded the old
-  count / SKU (`test_repositories`, `test_products`). All 134 still green.
+  theme): 8 Marine Collagen flavors + 2 lumiPEARL SKUs seeded inactive.
+  `_seed_sales` now draws only from active products so it can't book a sale
+  against a "coming soon" SKU. Updated three tests that hard-coded the old
+  count / SKU (`test_repositories`, `test_products`).
+
+## Post-sprint — wholesale pricing
+
+- **`products.sale_price` → `wholesale_price` + `retail_price`.** The catalog is
+  a B2B line; reps sell to accounts at wholesale. A sale's `unit_price` now
+  snapshots `wholesale_price`, so revenue / profit / commission dropped to the
+  wholesale basis (seeded month: revenue $21.6k → $15.1k, commission
+  $2,976 → $2,083). Renamed the field across schemas, seed, `sales_service`,
+  `types.ts`, the Inventory + Sales pages, and ~6 tests. Added a "Margin" column
+  to Inventory. 136 tests green.
