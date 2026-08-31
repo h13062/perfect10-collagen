@@ -1,0 +1,148 @@
+"""Pydantic request/response models.
+
+These mirror the mock-repository record shapes exactly (see app/repositories).
+In Phase 2 the same shapes become the Postgres tables, so keep them aligned.
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal, Optional
+
+from pydantic import BaseModel, EmailStr, Field
+
+Role = Literal["admin", "rep"]
+
+
+# --------------------------------------------------------------------------- #
+# Profiles (sales team + admins)
+# --------------------------------------------------------------------------- #
+class ProfileBase(BaseModel):
+    role: Role = "rep"
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    commission_pct: float = Field(ge=0, le=100, default=0)
+
+
+class ProfileCreate(ProfileBase):
+    password: str = Field(min_length=6, max_length=128)
+
+
+class ProfileUpdate(BaseModel):
+    role: Optional[Role] = None
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    email: Optional[EmailStr] = None
+    commission_pct: Optional[float] = Field(default=None, ge=0, le=100)
+    password: Optional[str] = Field(default=None, min_length=6, max_length=128)
+
+
+class ProfilePublic(ProfileBase):
+    id: str
+    created_at: str
+
+
+# --------------------------------------------------------------------------- #
+# Auth
+# --------------------------------------------------------------------------- #
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: ProfilePublic
+
+
+# --------------------------------------------------------------------------- #
+# Customers
+# --------------------------------------------------------------------------- #
+class CustomerBase(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    email: Optional[EmailStr] = None
+    phone: Optional[str] = Field(default=None, max_length=40)
+    assigned_rep_id: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+class CustomerCreate(CustomerBase):
+    pass
+
+
+class CustomerUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    email: Optional[EmailStr] = None
+    phone: Optional[str] = Field(default=None, max_length=40)
+    assigned_rep_id: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=2000)
+    is_active: Optional[bool] = None
+
+
+class CustomerPublic(CustomerBase):
+    id: str
+    is_active: bool
+    created_at: str
+
+
+# --------------------------------------------------------------------------- #
+# Products
+# --------------------------------------------------------------------------- #
+class ProductBase(BaseModel):
+    sku: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=160)
+    cost_price: float = Field(ge=0)
+    sale_price: float = Field(ge=0)
+    stock_qty: int = Field(ge=0, default=0)
+    low_stock_threshold: int = Field(ge=0, default=10)
+
+
+class ProductCreate(ProductBase):
+    pass
+
+
+class ProductUpdate(BaseModel):
+    sku: Optional[str] = Field(default=None, min_length=1, max_length=40)
+    name: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    cost_price: Optional[float] = Field(default=None, ge=0)
+    sale_price: Optional[float] = Field(default=None, ge=0)
+    stock_qty: Optional[int] = Field(default=None, ge=0)
+    low_stock_threshold: Optional[int] = Field(default=None, ge=0)
+    is_active: Optional[bool] = None
+
+
+class ProductRestock(BaseModel):
+    quantity: int = Field(gt=0, description="Units to add to stock_qty")
+
+
+class ProductPublic(ProductBase):
+    id: str
+    is_active: bool
+    is_low_stock: bool
+
+
+# --------------------------------------------------------------------------- #
+# Sales
+# --------------------------------------------------------------------------- #
+class SaleCreate(BaseModel):
+    product_id: str
+    customer_id: str
+    rep_id: Optional[str] = None  # defaults to the acting rep when omitted
+    quantity: int = Field(gt=0)
+    sale_date: Optional[date] = None  # defaults to today
+    order_id: Optional[str] = None  # groups line items; generated when omitted
+
+
+class SalePublic(BaseModel):
+    id: str
+    order_id: str
+    product_id: str
+    customer_id: str
+    rep_id: str
+    sale_date: str
+    quantity: int
+    unit_price: float
+    commission_pct: float
+    created_at: str
+    # convenience fields computed on read
+    line_total: float
+    commission_amount: float

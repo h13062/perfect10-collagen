@@ -1,0 +1,120 @@
+# Collagen Sales CRM
+
+A small, standalone full-stack CRM for a collagen supplement product line:
+a commission-paid sales team, a customer list, product/inventory, sales history,
+and a dashboard.
+
+This project is **self-contained** — it does not read from or write to any other
+codebase or database.
+
+## Tech stack
+
+| Layer    | Choice                                             |
+| -------- | ------------------------------------------------- |
+| Frontend | React 19 + TypeScript + Vite + Tailwind CSS v4     |
+| Backend  | FastAPI (Python 3.14)                              |
+| Data     | In-memory mock repository layer (Sprints 1–5)      |
+| Auth     | Email/password → JWT (HS256), roles `admin`/`rep`  |
+| Tests    | pytest                                             |
+
+> **Phase 2 (later):** the mock repositories get swapped for Supabase-backed
+> implementations behind the same interface, and auth moves to Supabase Auth.
+> Not started yet.
+
+## Repo layout
+
+```
+backend/          FastAPI app
+  app/
+    repositories/  repository interface + in-memory implementation
+    services/      business logic (route handlers stay thin)
+    routers/       HTTP endpoints
+    seed.py        demo data, loaded on startup
+  tests/           pytest suite (run at the end of every sprint)
+frontend/         Vite + React + TS + Tailwind
+docs/
+  bug-log.md       running log of real bugs found and fixed
+```
+
+## Running it
+
+### Backend
+
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate           # Windows;  source .venv/bin/activate on macOS/Linux
+pip install -r requirements.txt
+copy .env.example .env            # cp on macOS/Linux
+uvicorn app.main:app --reload     # http://localhost:8000  (docs at /docs)
+```
+
+The in-memory store is re-seeded every time the server starts. That is expected
+for this phase.
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+copy .env.example .env            # cp on macOS/Linux
+npm run dev                       # http://localhost:5173
+```
+
+The Vite dev server proxies `/api/*` to `http://localhost:8000`, so run the
+backend alongside it.
+
+### Tests
+
+```bash
+cd backend
+.venv\Scripts\python -m pytest
+```
+
+## Default accounts (seeded)
+
+| Role  | Email                     | Password    | Commission |
+| ----- | ------------------------- | ----------- | ---------- |
+| admin | `admin@collagencrm.com`   | `admin1234` | –          |
+| rep   | `dana@collagencrm.com`    | `rep1234`   | 8%         |
+| rep   | `miles@collagencrm.com`   | `rep1234`   | 10%        |
+| rep   | `priya@collagencrm.com`   | `rep1234`   | 12%        |
+
+The admin email/password can be overridden via `SEED_ADMIN_EMAIL` /
+`SEED_ADMIN_PASSWORD` in `backend/.env`.
+
+## Decisions & assumptions
+
+Where the brief left something open, the simplest reasonable call was made and
+recorded here (rather than blocking):
+
+- **Style reference project was not available** in this workspace, so the design
+  system was implemented directly from the spec's token table. The spec did not
+  define an **accent color**; `#14B8A6` (teal) is used for primary actions,
+  links, and chart series.
+- **Soft-delete flag.** `customers` and `products` carry an `is_active` boolean
+  (not in the brief's field list, but required by its "soft-delete
+  customers/products" instruction so sales history stays valid). Sales are
+  hard-deletable; nothing depends on them.
+- **Demo email domain** is `@collagencrm.com`, not `.test` — the
+  `email-validator` library rejects reserved TLDs. See `docs/bug-log.md`.
+- **IDs** are UUID-style strings. Seed rows use fixed sentinel UUIDs
+  (`…0000000000a1` etc.) so cross-entity references are stable and debuggable.
+- **`created_at`** is stored as an ISO-8601 UTC string, matching how Supabase
+  returns `timestamptz` in Phase 2.
+- **Auth transport:** JSON login (`{email, password}`) + `Authorization: Bearer`
+  header, rather than OAuth2 password-form flow.
+- **`SalePublic`** includes computed `line_total` and `commission_amount` on
+  read as a convenience; they are not stored.
+- **Bleeding-edge toolchain.** This environment has Python 3.14 / Node 25 /
+  Vite 8 / React 19 / Tailwind 4. Backend deps are pinned in
+  `requirements.txt` to the versions that were tested.
+
+## Sprint status
+
+- [x] **Sprint 1** — Foundations, mock data layer, auth. `pytest` green (29 tests).
+- [ ] Sprint 2 — Customers & Inventory
+- [ ] Sprint 3 — Sales & commission logic
+- [ ] Sprint 4 — Dashboard & commissions report
+- [ ] Sprint 5 — Full pass & demo-ready
+- [ ] Phase 2 — Supabase migration

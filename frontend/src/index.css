@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+/*
+ * Collagen Sales CRM design system.
+ * Dark is the default; adding data-theme="light" on <html> flips the tokens.
+ * Values come straight from the project design spec (plus one accent, which
+ * the spec left open - noted in the README).
+ */
+@theme {
+  --color-canvas: #0f172a; /* Background - primary   */
+  --color-surface: #111827; /* Background - surface   */
+  --color-card: #1e293b; /* Background - card      */
+  --color-content: #f8fafc; /* Text - primary         */
+  --color-content-secondary: #64748b; /* Text - secondary       */
+  --color-content-muted: #475569; /* Text - muted           */
+  --color-border-subtle: #1f2a3d;
+
+  --color-accent: #14b8a6;
+  --color-accent-hover: #0d9488;
+  --color-accent-contrast: #f8fafc;
+
+  --color-positive: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+}
+
+:root[data-theme='light'] {
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-card: #ffffff;
+  --color-content: #0f172a;
+  --color-content-secondary: #475569;
+  --color-content-muted: #64748b;
+  --color-border-subtle: #e2e8f0;
+  --color-accent-contrast: #ffffff;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-canvas);
+  color: var(--color-content);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
