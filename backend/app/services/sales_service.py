@@ -36,6 +36,14 @@ def line_total(sale: Record) -> float:
     return _round2(sale["unit_price"] * sale["quantity"])
 
 
+def line_cost(sale: Record) -> float:
+    return _round2(sale.get("unit_cost", 0.0) * sale["quantity"])
+
+
+def line_profit(sale: Record) -> float:
+    return _round2(line_total(sale) - line_cost(sale))
+
+
 def _month_key(iso_date: str) -> str:
     return iso_date[:7]  # 'YYYY-MM'
 
@@ -67,7 +75,9 @@ def to_public(db: MockDB, sale: Record) -> Record:
     commission = commission_amount_for_sale(db, sale)
     return {
         **sale,
+        "unit_cost": sale.get("unit_cost", 0.0),
         "line_total": total,
+        "line_profit": line_profit(sale),
         "commission_amount": commission,
         # effective blended rate for this sale, for display
         "commission_pct": _round2(commission / total * 100) if total else 0.0,
@@ -130,6 +140,7 @@ def log_sale(db: MockDB, payload: SaleCreate, acting_user: ProfilePublic) -> Rec
             "sale_date": (payload.sale_date or date.today()).isoformat(),
             "quantity": payload.quantity,
             "unit_price": product["sale_price"],  # snapshot
+            "unit_cost": product["cost_price"],  # snapshot
         }
     )
     db.products.update(product["id"], {"stock_qty": product["stock_qty"] - payload.quantity})

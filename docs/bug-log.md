@@ -38,3 +38,18 @@ One line per real bug found and fixed: symptom -> root cause -> fix.
   snapshot test asserted `commission_amount == line_total * 0.08` and failed by
   0.0016. Root cause: the service rounds to cents, the expected value did not.
   Fix: round the expectation; pure-math cases moved to `test_commission.py`.
+
+## Sprint 4
+
+- **`unit_cost` added as a second sale snapshot.** The dashboard's profit metric
+  needs cost-at-sale-time; the brief only snapshotted `unit_price`. Added
+  `sales.unit_cost` (parallel to `unit_price`), updated seed + `SALE_FIELDS`.
+  Verified: editing a product's `cost_price` afterwards leaves historical profit
+  unchanged.
+- **Wide date windows produced a 36k-point series.** Symptom: `GET /api/dashboard`
+  with a multi-decade custom range returned one point per day (~36,500 items).
+  Root cause: the series always bucketed by day. Fix: windows longer than ~370
+  days now bucket by month.
+- No calculation bugs: dashboard totals, the daily series, the leaderboard, and
+  the commission-report totals all reconcile with an independent sum over the
+  raw sales (checked in tests and end-to-end).

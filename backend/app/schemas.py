@@ -151,10 +151,12 @@ class SalePublic(BaseModel):
     sale_date: str
     quantity: int
     unit_price: float  # snapshot at sale time
+    unit_cost: float  # snapshot at sale time, so historical profit is stable
     created_at: str
-    # computed on read from the tier schedule + the rep's month-to-date volume
+    # computed on read
     line_total: float
-    commission_amount: float
+    line_profit: float
+    commission_amount: float  # from the tier schedule + rep's month-to-date volume
     commission_pct: float  # effective blended rate for this sale
 
 
@@ -174,3 +176,60 @@ class CommissionTier(BaseModel):
     from_box: int
     to_box: Optional[int]  # None = no upper bound
     rate_pct: float
+
+
+# --------------------------------------------------------------------------- #
+# Dashboard & reports
+# --------------------------------------------------------------------------- #
+class Period(BaseModel):
+    date_from: str
+    date_to: str
+
+
+class DashboardTotals(BaseModel):
+    revenue: float
+    cost: float
+    profit: float
+    commission: float
+    units: int
+    orders: int
+    sales_count: int
+
+
+class RevenuePoint(BaseModel):
+    date: str
+    revenue: float
+    units: int
+    commission: float
+
+
+class LeaderboardRow(BaseModel):
+    rep_id: str
+    rep_name: str
+    revenue: float
+    units: int
+    commission: float
+    orders: int
+
+
+class DashboardResponse(BaseModel):
+    period: Period
+    totals: DashboardTotals
+    revenue_series: list[RevenuePoint]
+    leaderboard: list[LeaderboardRow]
+
+
+class CommissionReportRow(BaseModel):
+    rep_id: str
+    rep_name: str
+    units: int
+    revenue: float
+    commission: float
+    sales_count: int
+    effective_pct: float
+
+
+class CommissionReportResponse(BaseModel):
+    period: Period
+    rows: list[CommissionReportRow]
+    totals: CommissionReportRow

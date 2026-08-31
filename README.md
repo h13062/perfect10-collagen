@@ -127,11 +127,16 @@ recorded here (rather than blocking):
   returns `timestamptz` in Phase 2.
 - **Auth transport:** JSON login (`{email, password}`) + `Authorization: Bearer`
   header, rather than OAuth2 password-form flow.
-- **Sales rows store only `unit_price` as a snapshot** (`line_total`,
-  `commission_amount`, `commission_pct` are computed on read). The brief's data
-  model listed `sales.commission_pct` as a stored column; the agreed commission
-  model (marginal, keyed on monthly volume) makes a single frozen per-sale rate
-  meaningless, so it is derived instead. See the Commission model section above.
+- **Sales rows snapshot `unit_price` *and* `unit_cost`** at sale time so
+  `line_total` and profit never drift when a product's price or cost is edited.
+  `line_total`, `line_profit`, `commission_amount`, and `commission_pct` are
+  computed on read. The brief's data model listed `sales.commission_pct` as a
+  stored column and did not mention cost; the agreed commission model (marginal,
+  keyed on monthly volume) makes a frozen per-sale rate meaningless, and a stable
+  profit metric needs the cost snapshot. See the Commission model section above.
+- **Dashboard & commission report are team-wide** for any authenticated user
+  (not admin-gated); default period is the current calendar month. The revenue
+  series is daily, or monthly for windows longer than a year.
 - **A sale must be attributed to a rep.** A rep logging a sale always books it to
   themselves; an admin must pick the rep.
 - **Bleeding-edge toolchain.** This environment has Python 3.14 / Node 25 /
@@ -148,11 +153,16 @@ recorded here (rather than blocking):
 
 | Route         | Page       | Notes                                      |
 | ------------- | ---------- | ------------------------------------------ |
-| `/login`      | Login      | public                                     |
-| `/customers`  | Customers  | table + add/edit modal, search, soft-delete |
-| `/inventory`  | Inventory  | table + add/edit/restock, low-stock flag   |
-| `/sales`      | Sales      | filterable order table + log-a-sale / edit / delete, filtered totals |
-| `/`, `*`      | →          | redirect to `/customers` (Dashboard lands in Sprint 4) |
+| `/login`      | Login       | public                                     |
+| `/dashboard`  | Dashboard   | KPI tiles + revenue trend (Recharts) + rep leaderboard; period presets |
+| `/customers`  | Customers   | table + add/edit modal, search, soft-delete |
+| `/inventory`  | Inventory   | table + add/edit/restock, low-stock flag   |
+| `/sales`      | Sales       | filterable order table + log-a-sale / edit / delete, filtered totals |
+| `/commissions`| Commissions | per-rep report table + totals, period + rep filters |
+| `/`, `*`      | →           | redirect to `/dashboard`                    |
+
+Chart-heavy pages (`/dashboard`, `/commissions`) are lazy-loaded so Recharts
+stays out of the initial bundle.
 
 Theme toggle (dark default) lives in the top bar; choice persists in
 `localStorage`. The JWT is stored in `localStorage` and attached by the API
@@ -168,6 +178,10 @@ client in `src/lib/api.ts`, which also exposes `apiGetOptional()` (404 → `null
   decrement, insufficient-stock rejection), filterable sales list, marginal
   monthly commission schedule, Sales page. `pytest` green (102 tests);
   commission + live-recompute verified end-to-end.
-- [ ] Sprint 4 — Dashboard & commissions report
+- [x] **Sprint 4** — Dashboard & commissions report. `GET /api/dashboard`
+  (totals, daily revenue series, rep leaderboard) and `GET /api/commission/report`
+  (per-rep, per-period); Dashboard page (KPI tiles + trend + leaderboard charts)
+  and Commissions page. `pytest` green (116 tests); dashboard/report numbers
+  verified to reconcile with the raw sales end-to-end.
 - [ ] Sprint 5 — Full pass & demo-ready
 - [ ] Phase 2 — Supabase migration

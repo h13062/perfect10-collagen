@@ -10,7 +10,15 @@ from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.repositories.memory import get_db
-from app.routers import auth, commission, customers, products, profiles, sales
+from app.routers import (
+    auth,
+    commission,
+    customers,
+    dashboard,
+    products,
+    profiles,
+    sales,
+)
 from app.seed import seed_database
 from app.services.errors import ServiceError
 
@@ -52,6 +60,7 @@ app.include_router(customers.router, prefix=API_PREFIX)
 app.include_router(products.router, prefix=API_PREFIX)
 app.include_router(sales.router, prefix=API_PREFIX)
 app.include_router(commission.router, prefix=API_PREFIX)
+app.include_router(dashboard.router, prefix=API_PREFIX)
 
 
 @app.get("/api/health", tags=["meta"])

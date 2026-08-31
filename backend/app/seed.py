@@ -178,6 +178,7 @@ def _seed_sales(db: MockDB, customer_ids: list[str], products: list[dict]) -> No
                         "sale_date": sale_day.isoformat(),
                         "quantity": quantity,
                         "unit_price": product["sale_price"],  # snapshot; commission is computed
+                        "unit_cost": product["cost_price"],  # snapshot
                     }
                 )
                 db.products.update(product["id"], {"stock_qty": live["stock_qty"] - quantity})

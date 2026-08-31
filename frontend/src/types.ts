@@ -68,3 +68,57 @@ export interface CommissionTier {
   to_box: number | null
   rate_pct: number
 }
+
+export interface Period {
+  date_from: string
+  date_to: string
+}
+
+export interface DashboardTotals {
+  revenue: number
+  cost: number
+  profit: number
+  commission: number
+  units: number
+  orders: number
+  sales_count: number
+}
+
+export interface RevenuePoint {
+  date: string
+  revenue: number
+  units: number
+  commission: number
+}
+
+export interface LeaderboardRow {
+  rep_id: string
+  rep_name: string
+  revenue: number
+  units: number
+  commission: number
+  orders: number
+}
+
+export interface DashboardResponse {
+  period: Period
+  totals: DashboardTotals
+  revenue_series: RevenuePoint[]
+  leaderboard: LeaderboardRow[]
+}
+
+export interface CommissionReportRow {
+  rep_id: string
+  rep_name: string
+  units: number
+  revenue: number
+  commission: number
+  sales_count: number
+  effective_pct: number
+}
+
+export interface CommissionReportResponse {
+  period: Period
+  rows: CommissionReportRow[]
+  totals: CommissionReportRow
+}
