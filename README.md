@@ -73,15 +73,38 @@ cd backend
 
 ## Default accounts (seeded)
 
-| Role  | Email                     | Password    | Commission |
-| ----- | ------------------------- | ----------- | ---------- |
-| admin | `admin@collagencrm.com`   | `admin1234` | –          |
-| rep   | `dana@collagencrm.com`    | `rep1234`   | 8%         |
-| rep   | `miles@collagencrm.com`   | `rep1234`   | 10%        |
-| rep   | `priya@collagencrm.com`   | `rep1234`   | 12%        |
+| Role  | Email                     | Password    |
+| ----- | ------------------------- | ----------- |
+| admin | `admin@collagencrm.com`   | `admin1234` |
+| rep   | `dana@collagencrm.com`    | `rep1234`   |
+| rep   | `miles@collagencrm.com`   | `rep1234`   |
+| rep   | `priya@collagencrm.com`   | `rep1234`   |
 
 The admin email/password can be overridden via `SEED_ADMIN_EMAIL` /
 `SEED_ADMIN_PASSWORD` in `backend/.env`.
+
+## Commission model
+
+One shared **marginal (progressive)** schedule for every rep, keyed on the rep's
+**box volume for the calendar month** of the sale (a "box" = one unit of
+`quantity`):
+
+| Month-to-date boxes | Rate |
+| ------------------- | ---- |
+| 1 – 15              | 10%  |
+| 16 – 49             | 15%  |
+| 50 +                | 22%  |
+
+Marginal: a rep starting a month fresh who logs one 30-box sale earns 15 boxes at
+10% and 15 at 15%. The schedule is a single constant in
+[`app/services/commission.py`](backend/app/services/commission.py) and is served
+at `GET /api/commission/tiers`.
+
+Because the tier depends on running monthly volume, **commission is computed live
+on read**, not stored on the sale row — deleting or editing an earlier sale in a
+month re-tiers the rest. Only `unit_price` is snapshotted at sale time.
+`profiles.commission_pct` is kept in the schema for Phase-2 parity but is unused
+(seeded as `0.0`).
 
 ## Decisions & assumptions
 
@@ -104,8 +127,13 @@ recorded here (rather than blocking):
   returns `timestamptz` in Phase 2.
 - **Auth transport:** JSON login (`{email, password}`) + `Authorization: Bearer`
   header, rather than OAuth2 password-form flow.
-- **`SalePublic`** includes computed `line_total` and `commission_amount` on
-  read as a convenience; they are not stored.
+- **Sales rows store only `unit_price` as a snapshot** (`line_total`,
+  `commission_amount`, `commission_pct` are computed on read). The brief's data
+  model listed `sales.commission_pct` as a stored column; the agreed commission
+  model (marginal, keyed on monthly volume) makes a single frozen per-sale rate
+  meaningless, so it is derived instead. See the Commission model section above.
+- **A sale must be attributed to a rep.** A rep logging a sale always books it to
+  themselves; an admin must pick the rep.
 - **Bleeding-edge toolchain.** This environment has Python 3.14 / Node 25 /
   Vite 8 / React 19 / Tailwind 4 / react-router 7. Backend deps are pinned in
   `requirements.txt` to the versions that were tested.
@@ -123,6 +151,7 @@ recorded here (rather than blocking):
 | `/login`      | Login      | public                                     |
 | `/customers`  | Customers  | table + add/edit modal, search, soft-delete |
 | `/inventory`  | Inventory  | table + add/edit/restock, low-stock flag   |
+| `/sales`      | Sales      | filterable order table + log-a-sale / edit / delete, filtered totals |
 | `/`, `*`      | →          | redirect to `/customers` (Dashboard lands in Sprint 4) |
 
 Theme toggle (dark default) lives in the top bar; choice persists in
@@ -135,7 +164,10 @@ client in `src/lib/api.ts`, which also exposes `apiGetOptional()` (404 → `null
 - [x] **Sprint 2** — Customers & Inventory. Full CRUD for both entities, Login +
   Layout + protected routes + API client, Customers & Inventory pages.
   `pytest` green (61 tests); end-to-end CRUD verified through the Vite proxy.
-- [ ] Sprint 3 — Sales & commission logic
+- [x] **Sprint 3** — Sales & commission logic. Log-a-sale (price snapshot, stock
+  decrement, insufficient-stock rejection), filterable sales list, marginal
+  monthly commission schedule, Sales page. `pytest` green (102 tests);
+  commission + live-recompute verified end-to-end.
 - [ ] Sprint 4 — Dashboard & commissions report
 - [ ] Sprint 5 — Full pass & demo-ready
 - [ ] Phase 2 — Supabase migration

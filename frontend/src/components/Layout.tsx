@@ -3,10 +3,11 @@ import { useAuth } from '../lib/auth'
 import { useTheme } from '../lib/theme'
 import { Badge } from './ui'
 
-// Nav grows as sprints land. Sprint 2: Customers + Inventory.
+// Nav grows as sprints land. Sprint 3: + Sales.
 const NAV = [
   { to: '/customers', label: 'Customers' },
   { to: '/inventory', label: 'Inventory' },
+  { to: '/sales', label: 'Sales' },
 ]
 
 function ThemeToggle() {

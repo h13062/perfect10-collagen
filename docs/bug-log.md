@@ -25,5 +25,16 @@ One line per real bug found and fixed: symptom -> root cause -> fix.
 
 - No functional bugs surfaced. End-to-end CRUD (login → add/edit/soft-delete
   customer, add/restock/edit product, duplicate-SKU rejection, low-stock route)
-  passed on the first run through the Vite dev proxy. Noted here so the log
-  reflects that the checkpoint was exercised, not skipped.
+  passed on the first run through the Vite dev proxy.
+
+## Sprint 3
+
+- **Mid-sprint model change (not a bug), logged for context.** Flat per-rep
+  `commission_pct` was replaced by a shared marginal schedule keyed on the rep's
+  monthly box volume. Commission moved from a stored column to a live
+  computation; `sales` rows now store only `unit_price` as a snapshot.
+  `profiles.commission_pct` and the `SALE_FIELDS` shape test were updated.
+- **Commission test compared a rounded value to an unrounded one.** Symptom: a
+  snapshot test asserted `commission_amount == line_total * 0.08` and failed by
+  0.0016. Root cause: the service rounds to cents, the expected value did not.
+  Fix: round the expectation; pure-math cases moved to `test_commission.py`.

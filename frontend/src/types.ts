@@ -50,8 +50,21 @@ export interface Sale {
   commission_amount: number
 }
 
+export interface SaleDetail extends Sale {
+  product_name: string
+  product_sku: string
+  customer_name: string
+  rep_name: string
+}
+
 export interface TokenResponse {
   access_token: string
   token_type: string
   user: Profile
+}
+
+export interface CommissionTier {
+  from_box: number
+  to_box: number | null
+  rate_pct: number
 }

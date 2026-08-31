@@ -125,12 +125,21 @@ class ProductPublic(ProductBase):
 # Sales
 # --------------------------------------------------------------------------- #
 class SaleCreate(BaseModel):
-    product_id: str
+    product_id: str  # id or SKU
     customer_id: str
     rep_id: Optional[str] = None  # defaults to the acting rep when omitted
     quantity: int = Field(gt=0)
     sale_date: Optional[date] = None  # defaults to today
     order_id: Optional[str] = None  # groups line items; generated when omitted
+
+
+class SaleUpdate(BaseModel):
+    """Corrections only. unit_price stays frozen at sale time; commission is
+    always recomputed from the shared tier schedule."""
+
+    quantity: Optional[int] = Field(default=None, gt=0)
+    customer_id: Optional[str] = None
+    sale_date: Optional[date] = None
 
 
 class SalePublic(BaseModel):
@@ -141,9 +150,27 @@ class SalePublic(BaseModel):
     rep_id: str
     sale_date: str
     quantity: int
-    unit_price: float
-    commission_pct: float
+    unit_price: float  # snapshot at sale time
     created_at: str
-    # convenience fields computed on read
+    # computed on read from the tier schedule + the rep's month-to-date volume
     line_total: float
     commission_amount: float
+    commission_pct: float  # effective blended rate for this sale
+
+
+class SaleDetail(SalePublic):
+    """SalePublic plus resolved names, for list/table rendering."""
+
+    product_name: str
+    product_sku: str
+    customer_name: str
+    rep_name: str
+
+
+# --------------------------------------------------------------------------- #
+# Commission
+# --------------------------------------------------------------------------- #
+class CommissionTier(BaseModel):
+    from_box: int
+    to_box: Optional[int]  # None = no upper bound
+    rate_pct: float

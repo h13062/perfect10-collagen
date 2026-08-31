@@ -7,9 +7,10 @@ from app.seed import seed_database
 PROFILE_FIELDS = {"id", "role", "name", "email", "commission_pct", "password_hash", "created_at"}
 CUSTOMER_FIELDS = {"id", "name", "email", "phone", "assigned_rep_id", "notes", "created_at", "is_active"}
 PRODUCT_FIELDS = {"id", "sku", "name", "cost_price", "sale_price", "stock_qty", "low_stock_threshold", "is_active", "created_at"}
+# commission is computed live (tier schedule), not stored on the row.
 SALE_FIELDS = {
     "id", "order_id", "product_id", "customer_id", "rep_id",
-    "sale_date", "quantity", "unit_price", "commission_pct", "created_at",
+    "sale_date", "quantity", "unit_price", "created_at",
 }
 
 

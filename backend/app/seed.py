@@ -26,6 +26,9 @@ REP_PASSWORD = "rep1234"  # documented in README; same for all seeded reps
 
 def _seed_profiles(db: MockDB) -> None:
     settings = get_settings()
+    # profile.commission_pct is kept for data-model / Phase 2 parity but is no
+    # longer used for pay: commission follows the shared tier schedule in
+    # app/services/commission.py. Seeded as 0.0 to avoid implying otherwise.
     profiles = [
         {
             "id": ADMIN_ID,
@@ -40,7 +43,7 @@ def _seed_profiles(db: MockDB) -> None:
             "role": "rep",
             "name": "Dana Cruz",
             "email": "dana@collagencrm.com",
-            "commission_pct": 8.0,
+            "commission_pct": 0.0,
             "password_hash": hash_password(REP_PASSWORD),
         },
         {
@@ -48,7 +51,7 @@ def _seed_profiles(db: MockDB) -> None:
             "role": "rep",
             "name": "Miles Okafor",
             "email": "miles@collagencrm.com",
-            "commission_pct": 10.0,
+            "commission_pct": 0.0,
             "password_hash": hash_password(REP_PASSWORD),
         },
         {
@@ -56,7 +59,7 @@ def _seed_profiles(db: MockDB) -> None:
             "role": "rep",
             "name": "Priya Nair",
             "email": "priya@collagencrm.com",
-            "commission_pct": 12.0,
+            "commission_pct": 0.0,
             "password_hash": hash_password(REP_PASSWORD),
         },
     ]
@@ -149,7 +152,6 @@ def _seed_sales(db: MockDB, customer_ids: list[str], products: list[dict]) -> No
     rng = random.Random(42)
     today = date.today()
     rep_ids = [REP_DANA, REP_MILES, REP_PRIYA]
-    rep_commission = {p["id"]: p["commission_pct"] for p in db.profiles.list()}
 
     order_seq = 1000
     for day_offset in range(21, 0, -1):
@@ -175,8 +177,7 @@ def _seed_sales(db: MockDB, customer_ids: list[str], products: list[dict]) -> No
                         "rep_id": rep_id,
                         "sale_date": sale_day.isoformat(),
                         "quantity": quantity,
-                        "unit_price": product["sale_price"],
-                        "commission_pct": rep_commission.get(rep_id, 0.0),
+                        "unit_price": product["sale_price"],  # snapshot; commission is computed
                     }
                 )
                 db.products.update(product["id"], {"stock_qty": live["stock_qty"] - quantity})

@@ -4,6 +4,7 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { LoginPage } from './pages/LoginPage'
 import { CustomersPage } from './pages/CustomersPage'
 import { InventoryPage } from './pages/InventoryPage'
+import { SalesPage } from './pages/SalesPage'
 
 function App() {
   return (
@@ -19,6 +20,7 @@ function App() {
       >
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/inventory" element={<InventoryPage />} />
+        <Route path="/sales" element={<SalesPage />} />
       </Route>
 
       {/* Sprint 2 landing: Customers. Dashboard arrives in Sprint 4. */}
