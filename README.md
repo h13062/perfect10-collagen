@@ -115,10 +115,11 @@ recorded here (rather than blocking):
   system was implemented directly from the spec's token table. The spec did not
   define an **accent color**; `#14B8A6` (teal) is used for primary actions,
   links, and chart series.
-- **Soft-delete flag.** `customers` and `products` carry an `is_active` boolean
-  (not in the brief's field list, but required by its "soft-delete
-  customers/products" instruction so sales history stays valid). Sales are
-  hard-deletable; nothing depends on them.
+- **Soft-delete flag.** `customers`, `products`, **and `profiles`** carry an
+  `is_active` boolean (the brief's field list omits it, but its "soft-delete
+  customers/products" instruction requires it; profiles get the same treatment
+  because sales and customers reference reps). Sales are hard-deletable (nothing
+  depends on them) and deleting one returns its units to stock.
 - **Demo email domain** is `@collagencrm.com`, not `.test` — the
   `email-validator` library rejects reserved TLDs. See `docs/bug-log.md`.
 - **IDs** are UUID-style strings. Seed rows use fixed sentinel UUIDs
@@ -159,10 +160,13 @@ recorded here (rather than blocking):
 | `/inventory`  | Inventory   | table + add/edit/restock, low-stock flag   |
 | `/sales`      | Sales       | filterable order table + log-a-sale / edit / delete, filtered totals |
 | `/commissions`| Commissions | per-rep report table + totals, period + rep filters |
+| `/team`       | Team        | **admin only** — profile CRUD, activate/deactivate |
 | `/`, `*`      | →           | redirect to `/dashboard`                    |
 
-Chart-heavy pages (`/dashboard`, `/commissions`) are lazy-loaded so Recharts
-stays out of the initial bundle.
+Chart-heavy pages (`/dashboard`) are lazy-loaded so Recharts stays out of the
+initial bundle. A render-time error on any page is caught by an `ErrorBoundary`
+inside the `Layout` (the nav stays usable). Any `401` from the API tears the
+session down and bounces to `/login`.
 
 Theme toggle (dark default) lives in the top bar; choice persists in
 `localStorage`. The JWT is stored in `localStorage` and attached by the API
@@ -183,5 +187,21 @@ client in `src/lib/api.ts`, which also exposes `apiGetOptional()` (404 → `null
   (per-rep, per-period); Dashboard page (KPI tiles + trend + leaderboard charts)
   and Commissions page. `pytest` green (116 tests); dashboard/report numbers
   verified to reconcile with the raw sales end-to-end.
-- [ ] Sprint 5 — Full pass & demo-ready
+- [x] **Sprint 5** — Full pass & demo-ready. Full **profile CRUD** (Team page,
+  admin-only) with soft-delete + guards (no self-deactivation, no removing the
+  last admin; deactivated accounts can't log in or take new sales). Every list
+  endpoint has its filters; typed errors + a catch-all 500 handler; frontend
+  `ErrorBoundary` + automatic sign-out on `401`. No bare `except: pass`.
+  `pytest` green (**134 tests**); the demo checkpoint (admin logs in → adds
+  rep/customer/product → logs a sale → dashboard & commission report reflect it)
+  verified end-to-end from a clean seed.
 - [ ] Phase 2 — Supabase migration
+
+### Demo checkpoint walkthrough
+
+Start both servers (mock data, no DB). Log in as `admin@collagencrm.com` /
+`admin1234`, then: **Team → + Add person** (role rep), **Customers → + Add
+customer**, **Inventory → + Add product**, **Sales → + Log a sale** for the new
+rep. The sale's commission follows the marginal monthly schedule; **Dashboard**
+KPIs + leaderboard and the **Commissions** report both move to match, and the
+product's stock drops.

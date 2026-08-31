@@ -8,6 +8,7 @@ export interface Profile {
   name: string
   email: string
   commission_pct: number
+  is_active: boolean
   created_at: string
 }
 

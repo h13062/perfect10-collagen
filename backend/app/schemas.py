@@ -33,10 +33,12 @@ class ProfileUpdate(BaseModel):
     email: Optional[EmailStr] = None
     commission_pct: Optional[float] = Field(default=None, ge=0, le=100)
     password: Optional[str] = Field(default=None, min_length=6, max_length=128)
+    is_active: Optional[bool] = None
 
 
 class ProfilePublic(ProfileBase):
     id: str
+    is_active: bool
     created_at: str
 
 

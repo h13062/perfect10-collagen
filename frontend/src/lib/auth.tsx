@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { api, ApiError, getToken, setToken } from './api'
+import { api, ApiError, getToken, setToken, setUnauthorizedHandler } from './api'
 import type { Profile, TokenResponse } from '../types'
 
 interface AuthState {
@@ -48,6 +48,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     setToken(null)
     setUser(null)
+  }, [])
+
+  // Any 401 from the API (expired token, deactivated account) ends the session.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setToken(null)
+      setUser(null)
+    })
+    return () => setUnauthorizedHandler(null)
   }, [])
 
   const value = useMemo(

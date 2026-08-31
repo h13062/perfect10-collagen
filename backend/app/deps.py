@@ -42,6 +42,9 @@ def get_current_user(
     if record is None:
         logger.info("Token subject %s no longer exists", user_id)
         raise _CREDENTIALS_EXC
+    if not record.get("is_active", True):
+        logger.info("Token subject %s is deactivated", user_id)
+        raise _CREDENTIALS_EXC
 
     return ProfilePublic.model_validate(record)
 

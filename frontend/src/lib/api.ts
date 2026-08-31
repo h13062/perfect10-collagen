@@ -22,6 +22,12 @@ export function setToken(token: string | null): void {
   }
 }
 
+// The auth layer registers a handler so a 401 anywhere ends the session cleanly.
+let onUnauthorized: (() => void) | null = null
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
+  onUnauthorized = fn
+}
+
 export class ApiError extends Error {
   status: number
   detail: unknown
@@ -32,6 +38,17 @@ export class ApiError extends Error {
     this.status = status
     this.detail = detail
   }
+}
+
+/** FastAPI errors are `{detail: string}` or, for validation, `{detail: [{loc, msg}]}`. */
+function messageFromDetail(detail: unknown, status: number): string {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail) && detail.length > 0) {
+    const first = detail[0] as { loc?: unknown[]; msg?: string }
+    const field = Array.isArray(first.loc) ? first.loc[first.loc.length - 1] : undefined
+    return field ? `${field}: ${first.msg ?? 'invalid'}` : (first.msg ?? `Request failed (${status})`)
+  }
+  return `Request failed (${status})`
 }
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
@@ -84,9 +101,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       payload && typeof payload === 'object' && 'detail' in payload
         ? (payload as { detail: unknown }).detail
         : payload
-    const message =
-      typeof detail === 'string' ? detail : `Request failed (${res.status})`
-    throw new ApiError(res.status, message, detail)
+    // A 401 on anything other than the login call itself means the session is
+    // gone (expired / deactivated) - tear it down.
+    if (res.status === 401 && !path.endsWith('/auth/login')) onUnauthorized?.()
+    throw new ApiError(res.status, messageFromDetail(detail, res.status), detail)
   }
 
   return payload as T

@@ -106,6 +106,8 @@ def _resolve_rep_id(db: MockDB, payload_rep_id: Optional[str], acting_user: Prof
     rep = db.profiles.get(payload_rep_id)
     if rep is None or rep.get("role") != "rep":
         raise ValidationError(f"rep_id {payload_rep_id!r} is not an existing sales rep")
+    if not rep.get("is_active", True):
+        raise ValidationError(f"Rep {rep['name']} is deactivated")
     return payload_rep_id
 
 

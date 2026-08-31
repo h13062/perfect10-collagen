@@ -22,6 +22,9 @@ def authenticate(db: MockDB, email: str, password: str) -> dict:
     if not verify_password(password, record.get("password_hash", "")):
         logger.info("Login failed: bad password for %s", email)
         raise AuthError("Invalid email or password")
+    if not record.get("is_active", True):
+        logger.info("Login failed: %s is deactivated", email)
+        raise AuthError("This account has been deactivated")
     return record
 
 

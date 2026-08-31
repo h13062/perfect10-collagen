@@ -3,7 +3,13 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { Spinner } from './ui'
 
-export function ProtectedRoute({ children }: { children: ReactNode }) {
+export function ProtectedRoute({
+  children,
+  requireAdmin = false,
+}: {
+  children: ReactNode
+  requireAdmin?: boolean
+}) {
   const { user, loading } = useAuth()
   const location = useLocation()
 
@@ -17,6 +23,10 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  }
+
+  if (requireAdmin && user.role !== 'admin') {
+    return <Navigate to="/dashboard" replace />
   }
 
   return <>{children}</>

@@ -53,3 +53,19 @@ One line per real bug found and fixed: symptom -> root cause -> fix.
 - No calculation bugs: dashboard totals, the daily series, the leaderboard, and
   the commission-report totals all reconcile with an independent sum over the
   raw sales (checked in tests and end-to-end).
+
+## Sprint 5
+
+- **`profiles` gained `is_active`.** Reps are referenced by `customers` and
+  `sales`, so hard-deleting them would orphan rows. Added the flag + soft-delete,
+  updated seed, `ProfilePublic`, `PROFILE_FIELDS`, and the auth chain
+  (`authenticate` + `get_current_user` reject deactivated accounts).
+- **First cut of the last-admin guard was unreachable.** The guard only fired on
+  deactivating *another* admin, but any caller of the admin endpoints is already
+  an active admin, so "another admin" always means ≥2 admins exist. Real
+  scenario: an admin *demoting themselves*. Fixed the guard to cover role
+  changes, not just deactivation; rewrote the test accordingly.
+- No functional bugs in the demo walkthrough — the full flow (add
+  rep/customer/product → log sale → dashboard + commission report) passed
+  first run from a clean seed. Two failures during E2E scripting were the script
+  passing a token as a positional `body` arg, not app bugs.

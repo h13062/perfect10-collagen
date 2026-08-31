@@ -2,14 +2,15 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useTheme } from '../lib/theme'
 import { Badge } from './ui'
+import { ErrorBoundary } from './ErrorBoundary'
 
-// Nav grows as sprints land. Sprint 4: + Dashboard, Commissions.
 const NAV = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/customers', label: 'Customers' },
   { to: '/inventory', label: 'Inventory' },
   { to: '/sales', label: 'Sales' },
   { to: '/commissions', label: 'Commissions' },
+  { to: '/team', label: 'Team', adminOnly: true },
 ]
 
 function ThemeToggle() {
@@ -27,6 +28,7 @@ function ThemeToggle() {
 
 export function Layout() {
   const { user, logout } = useAuth()
+  const nav = NAV.filter((item) => !item.adminOnly || user?.role === 'admin')
 
   return (
     <div className="min-h-dvh bg-canvas text-content">
@@ -40,7 +42,7 @@ export function Layout() {
             <p className="text-sm font-semibold">Sales CRM</p>
           </div>
           <nav className="mt-8 flex flex-col gap-1">
-            {NAV.map((item) => (
+            {nav.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
@@ -63,7 +65,7 @@ export function Layout() {
           <header className="flex items-center justify-between border-b border-border-subtle bg-surface px-5 py-3">
             {/* mobile nav */}
             <nav className="flex gap-1 sm:hidden">
-              {NAV.map((item) => (
+              {nav.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -97,7 +99,9 @@ export function Layout() {
           </header>
 
           <main className="flex-1 px-5 py-6">
-            <Outlet />
+            <ErrorBoundary>
+              <Outlet />
+            </ErrorBoundary>
           </main>
         </div>
       </div>

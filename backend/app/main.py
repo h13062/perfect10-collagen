@@ -51,6 +51,13 @@ async def _service_error_handler(_request: Request, exc: ServiceError) -> JSONRe
     return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
 
 
+@app.exception_handler(Exception)
+async def _unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Last resort: log the traceback, return a clean JSON 500 (no stack leak)."""
+    logger.exception("Unhandled error on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+
+
 # Static-prefix routers are included before any that share a prefix with a
 # parameterized route (see docs/bug-log.md - route ordering pitfall).
 API_PREFIX = "/api"

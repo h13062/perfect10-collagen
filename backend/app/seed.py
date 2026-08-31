@@ -36,6 +36,7 @@ def _seed_profiles(db: MockDB) -> None:
             "name": "Avery Admin",
             "email": settings.seed_admin_email,
             "commission_pct": 0.0,
+            "is_active": True,
             "password_hash": hash_password(settings.seed_admin_password),
         },
         {
@@ -44,6 +45,7 @@ def _seed_profiles(db: MockDB) -> None:
             "name": "Dana Cruz",
             "email": "dana@collagencrm.com",
             "commission_pct": 0.0,
+            "is_active": True,
             "password_hash": hash_password(REP_PASSWORD),
         },
         {
@@ -52,6 +54,7 @@ def _seed_profiles(db: MockDB) -> None:
             "name": "Miles Okafor",
             "email": "miles@collagencrm.com",
             "commission_pct": 0.0,
+            "is_active": True,
             "password_hash": hash_password(REP_PASSWORD),
         },
         {
@@ -60,6 +63,7 @@ def _seed_profiles(db: MockDB) -> None:
             "name": "Priya Nair",
             "email": "priya@collagencrm.com",
             "commission_pct": 0.0,
+            "is_active": True,
             "password_hash": hash_password(REP_PASSWORD),
         },
     ]

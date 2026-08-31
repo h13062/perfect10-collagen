@@ -7,6 +7,7 @@ import { LoginPage } from './pages/LoginPage'
 import { CustomersPage } from './pages/CustomersPage'
 import { InventoryPage } from './pages/InventoryPage'
 import { SalesPage } from './pages/SalesPage'
+import { TeamPage } from './pages/TeamPage'
 
 // Chart-heavy pages (recharts) are split out of the initial bundle.
 const DashboardPage = lazy(() =>
@@ -39,6 +40,14 @@ function App() {
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/sales" element={<SalesPage />} />
+        <Route
+          path="/team"
+          element={
+            <ProtectedRoute requireAdmin>
+              <TeamPage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/commissions"
           element={

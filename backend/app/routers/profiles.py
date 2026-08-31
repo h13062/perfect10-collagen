@@ -1,15 +1,18 @@
 """Team / profile endpoints.
 
-Sprint 1 scope: read-only listing, used to exercise the auth + admin guard.
-Full profile CRUD ("add a rep") lands in a later sprint.
+Read is available to any authenticated user (rep dropdowns); create / update /
+deactivate are admin-only. Static ``/reps`` is declared before ``/{profile_id}``.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.deps import get_current_user, require_admin
 from app.repositories.memory import MockDB, get_db
-from app.schemas import ProfilePublic
+from app.schemas import ProfileCreate, ProfilePublic, ProfileUpdate
+from app.services import profile_service
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
 
@@ -19,14 +22,54 @@ def list_reps(
     _user: ProfilePublic = Depends(get_current_user),
     db: MockDB = Depends(get_db),
 ) -> list[dict]:
-    """Every sales rep - available to any authenticated user (for dropdowns)."""
-    return [p for p in db.profiles.list() if p.get("role") == "rep"]
+    """Active sales reps - available to any authenticated user (for dropdowns)."""
+    return profile_service.list_active_reps(db)
 
 
 @router.get("", response_model=list[ProfilePublic])
 def list_profiles(
     _admin: ProfilePublic = Depends(require_admin),
     db: MockDB = Depends(get_db),
+    role: Optional[str] = Query(default=None, pattern="^(admin|rep)$"),
+    include_inactive: bool = Query(default=False),
 ) -> list[dict]:
     """Full team roster - admin only."""
-    return db.profiles.list()
+    return profile_service.list_profiles(db, role=role, include_inactive=include_inactive)
+
+
+@router.post("", response_model=ProfilePublic, status_code=status.HTTP_201_CREATED)
+def create_profile(
+    payload: ProfileCreate,
+    _admin: ProfilePublic = Depends(require_admin),
+    db: MockDB = Depends(get_db),
+) -> dict:
+    return profile_service.create_profile(db, payload)
+
+
+@router.get("/{profile_id}", response_model=ProfilePublic)
+def get_profile(
+    profile_id: str,
+    _admin: ProfilePublic = Depends(require_admin),
+    db: MockDB = Depends(get_db),
+) -> dict:
+    return profile_service.get_profile(db, profile_id)
+
+
+@router.patch("/{profile_id}", response_model=ProfilePublic)
+def update_profile(
+    profile_id: str,
+    payload: ProfileUpdate,
+    admin: ProfilePublic = Depends(require_admin),
+    db: MockDB = Depends(get_db),
+) -> dict:
+    return profile_service.update_profile(db, profile_id, payload, admin)
+
+
+@router.delete("/{profile_id}", status_code=status.HTTP_204_NO_CONTENT)
+def deactivate_profile(
+    profile_id: str,
+    admin: ProfilePublic = Depends(require_admin),
+    db: MockDB = Depends(get_db),
+) -> Response:
+    profile_service.deactivate_profile(db, profile_id, admin)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
