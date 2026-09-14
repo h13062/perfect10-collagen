@@ -11,6 +11,7 @@ import {
   ErrorNote,
   Field,
   Input,
+  LinkButton,
   Modal,
   Select,
   Spinner,
@@ -59,6 +60,29 @@ export function TeamPage() {
   async function reactivate(p: Profile) {
     await api.patch(`/api/profiles/${p.id}`, { is_active: true })
     team.reload()
+  }
+
+  const [generating, setGenerating] = useState<string | null>(null)
+
+  async function generateDemoSales(p: Profile) {
+    if (
+      !window.confirm(
+        `Generate ~3 months of random demo sales for ${p.name}? This changes inventory and reports.`,
+      )
+    )
+      return
+    setGenerating(p.id)
+    try {
+      const res = await api.post<{ created: number }>('/api/dev/generate-sales', {
+        rep_id: p.id,
+        months: 3,
+      })
+      alert(`Added ${res.created} demo sale line items for ${p.name}.`)
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Could not generate demo sales.')
+    } finally {
+      setGenerating(null)
+    }
   }
 
   return (
@@ -118,6 +142,20 @@ export function TeamPage() {
               </Td>
               <Td>
                 <div className="flex justify-end gap-2">
+                  {p.role === 'rep' && p.is_active && (
+                    <>
+                      <LinkButton variant="ghost" to={`/team/${p.id}/qr`}>
+                        Show QR
+                      </LinkButton>
+                      <Button
+                        variant="ghost"
+                        disabled={generating === p.id}
+                        onClick={() => generateDemoSales(p)}
+                      >
+                        {generating === p.id ? 'Generating…' : 'Demo sales'}
+                      </Button>
+                    </>
+                  )}
                   <Button variant="secondary" onClick={() => setEditing(p)}>
                     Edit
                   </Button>

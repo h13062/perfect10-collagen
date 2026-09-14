@@ -15,6 +15,7 @@ from app.routers import (
     commission,
     customers,
     dashboard,
+    dev,
     products,
     profiles,
     sales,
@@ -68,6 +69,7 @@ app.include_router(products.router, prefix=API_PREFIX)
 app.include_router(sales.router, prefix=API_PREFIX)
 app.include_router(commission.router, prefix=API_PREFIX)
 app.include_router(dashboard.router, prefix=API_PREFIX)
+app.include_router(dev.router, prefix=API_PREFIX)
 
 
 @app.get("/api/health", tags=["meta"])

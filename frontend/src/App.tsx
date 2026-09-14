@@ -8,6 +8,9 @@ import { CustomersPage } from './pages/CustomersPage'
 import { InventoryPage } from './pages/InventoryPage'
 import { SalesPage } from './pages/SalesPage'
 import { TeamPage } from './pages/TeamPage'
+import { MyQrPage } from './pages/MyQrPage'
+import { RepQrPage } from './pages/RepQrPage'
+import { RepRedirectPage } from './pages/RepRedirectPage'
 
 // Chart-heavy pages (recharts) are split out of the initial bundle.
 const DashboardPage = lazy(() =>
@@ -16,6 +19,9 @@ const DashboardPage = lazy(() =>
 const CommissionsPage = lazy(() =>
   import('./pages/CommissionsPage').then((m) => ({ default: m.CommissionsPage })),
 )
+// The QR decode fallback (@zxing/browser + @zxing/library) is sizeable and
+// only ever needed on this one route - keep it out of the initial bundle too.
+const ScanPage = lazy(() => import('./pages/ScanPage').then((m) => ({ default: m.ScanPage })))
 
 function App() {
   return (
@@ -49,6 +55,14 @@ function App() {
           }
         />
         <Route
+          path="/team/:repId/qr"
+          element={
+            <ProtectedRoute requireAdmin>
+              <RepQrPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/commissions"
           element={
             <Suspense fallback={<Spinner />}>
@@ -56,7 +70,22 @@ function App() {
             </Suspense>
           }
         />
+        <Route path="/qr" element={<MyQrPage />} />
+        {/* /r/:repId is the URL encoded inside a rep's QR - deep-links to Sales */}
+        <Route path="/r/:repId" element={<RepRedirectPage />} />
       </Route>
+
+      {/* Full-viewport camera UI - deliberately outside <Layout>'s sidebar/nav chrome */}
+      <Route
+        path="/scan"
+        element={
+          <ProtectedRoute>
+            <Suspense fallback={<Spinner />}>
+              <ScanPage />
+            </Suspense>
+          </ProtectedRoute>
+        }
+      />
 
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

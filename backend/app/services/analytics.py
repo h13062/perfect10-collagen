@@ -12,7 +12,7 @@ from typing import Optional
 
 from app.repositories.base import Record
 from app.repositories.memory import MockDB
-from app.services import sales_service
+from app.services import commission_service, sales_service
 
 
 def _round2(value: float) -> float:
@@ -43,10 +43,12 @@ def build_dashboard(
 ) -> dict:
     start, end = resolve_period(date_from, date_to)
     sales = _enriched_sales(db, start, end)
+    adjustments = commission_service.list_adjustments(db, date_from=start, date_to=end)
 
     revenue = _round2(sum(s["line_total"] for s in sales))
     cost = _round2(sum(s["line_total"] - s["line_profit"] for s in sales))
-    commission = _round2(sum(s["commission_amount"] for s in sales))
+    adjustment_total = _round2(sum(a["amount"] for a in adjustments))
+    commission = _round2(sum(s["commission_amount"] for s in sales) + adjustment_total)
     profit = _round2(revenue - cost)
 
     # --- revenue-over-time series ---------------------------------------- #
@@ -61,6 +63,9 @@ def build_dashboard(
         b["revenue"] += s["line_total"]
         b["units"] += s["quantity"]
         b["commission"] += s["commission_amount"]
+    for a in adjustments:
+        key = a["effective_date"][:7] if by_month else a["effective_date"]
+        buckets[key]["commission"] += a["amount"]
 
     series: list[dict] = []
     cursor = start.replace(day=1) if by_month else start
@@ -78,6 +83,7 @@ def build_dashboard(
         cursor = _next_month(cursor) if by_month else cursor + timedelta(days=1)
 
     # --- rep leaderboard: every rep, even with zero activity -------------- #
+    adj_by_rep = commission_service.adjustments_by_rep(db, start, end)
     leaderboard: list[dict] = []
     for rep in (p for p in db.profiles.list() if p["role"] == "rep"):
         mine = [s for s in sales if s["rep_id"] == rep["id"]]
@@ -87,7 +93,9 @@ def build_dashboard(
                 "rep_name": rep["name"],
                 "revenue": _round2(sum(s["line_total"] for s in mine)),
                 "units": sum(s["quantity"] for s in mine),
-                "commission": _round2(sum(s["commission_amount"] for s in mine)),
+                "commission": _round2(
+                    sum(s["commission_amount"] for s in mine) + adj_by_rep.get(rep["id"], 0.0)
+                ),
                 "orders": len({s["order_id"] for s in mine}),
             }
         )
@@ -117,31 +125,40 @@ def commission_report(
 ) -> dict:
     start, end = resolve_period(date_from, date_to)
     sales = _enriched_sales(db, start, end, rep_id=rep_id)
+    adj_by_rep = commission_service.adjustments_by_rep(db, start, end, rep_id=rep_id)
 
     reps = [p for p in db.profiles.list() if p["role"] == "rep"]
     if rep_id:
         reps = [p for p in reps if p["id"] == rep_id]
 
-    def summarize(rep_id_: str, rep_name: str, mine: list[Record]) -> dict:
+    def summarize(rep_id_: str, rep_name: str, mine: list[Record], adjustments: float) -> dict:
         revenue = _round2(sum(s["line_total"] for s in mine))
-        commission = _round2(sum(s["commission_amount"] for s in mine))
+        base = _round2(sum(s["commission_amount"] for s in mine))
+        commission = _round2(base + adjustments)
         return {
             "rep_id": rep_id_,
             "rep_name": rep_name,
             "units": sum(s["quantity"] for s in mine),
             "revenue": revenue,
+            "base_commission": base,
+            "adjustments": _round2(adjustments),
             "commission": commission,
             "sales_count": len(mine),
             "effective_pct": _round2(commission / revenue * 100) if revenue else 0.0,
         }
 
     rows = [
-        summarize(rep["id"], rep["name"], [s for s in sales if s["rep_id"] == rep["id"]])
+        summarize(
+            rep["id"],
+            rep["name"],
+            [s for s in sales if s["rep_id"] == rep["id"]],
+            adj_by_rep.get(rep["id"], 0.0),
+        )
         for rep in reps
     ]
     rows.sort(key=lambda r: (-r["commission"], r["rep_name"]))
 
-    totals = summarize("", "All reps", sales)
+    totals = summarize("", "All reps", sales, _round2(sum(adj_by_rep.values())))
 
     return {
         "period": {"date_from": start.isoformat(), "date_to": end.isoformat()},

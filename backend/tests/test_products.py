@@ -9,6 +9,11 @@ def h(admin_token, auth_header):
     return auth_header(admin_token)
 
 
+@pytest.fixture
+def rep_h(rep_token, auth_header):
+    return auth_header(rep_token)
+
+
 def _new_product(client, h, **overrides):
     payload = {
         "sku": "TEST-1",
@@ -155,3 +160,39 @@ def test_low_stock_query_param_on_main_list(client, h):
     assert resp.status_code == 200
     for p in resp.json():
         assert p["is_low_stock"] is True
+
+
+# --------------------------------------------------------------------------- #
+# Inventory is admin-managed: a rep can read but not add/edit/restock/deactivate
+# --------------------------------------------------------------------------- #
+def test_rep_can_read_products(client, rep_h):
+    assert client.get("/api/products", headers=rep_h).status_code == 200
+    assert client.get("/api/products/low-stock", headers=rep_h).status_code == 200
+    one = client.get("/api/products", headers=rep_h).json()[0]
+    assert client.get(f"/api/products/{one['id']}", headers=rep_h).status_code == 200
+
+
+def test_rep_cannot_create_product(client, rep_h):
+    resp = _new_product(client, rep_h, sku="REP-NEW-1")
+    assert resp.status_code == 403
+
+
+def test_rep_cannot_update_product(client, h, rep_h):
+    created = _new_product(client, h, sku="REP-UP-1").json()
+    resp = client.patch(
+        f"/api/products/{created['id']}", headers=rep_h, json={"wholesale_price": 1.0}
+    )
+    assert resp.status_code == 403
+
+
+def test_rep_cannot_restock_product(client, h, rep_h):
+    created = _new_product(client, h, sku="REP-RS-1").json()
+    resp = client.post(
+        f"/api/products/{created['id']}/restock", headers=rep_h, json={"quantity": 5}
+    )
+    assert resp.status_code == 403
+
+
+def test_rep_cannot_deactivate_product(client, h, rep_h):
+    created = _new_product(client, h, sku="REP-DEL-1").json()
+    assert client.delete(f"/api/products/{created['id']}", headers=rep_h).status_code == 403

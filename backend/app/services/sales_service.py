@@ -19,8 +19,8 @@ from uuid import uuid4
 from app.repositories.base import Record
 from app.repositories.memory import MockDB
 from app.schemas import ProfilePublic, SaleCreate, SaleUpdate
-from app.services.commission import marginal_commission
-from app.services.errors import ConflictError, NotFoundError, ValidationError
+from app.services.commission import marginal_commission, tiers_from_rows
+from app.services.errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +67,8 @@ def prior_boxes_this_month(db: MockDB, sale: Record) -> int:
 
 def commission_amount_for_sale(db: MockDB, sale: Record) -> float:
     prior = prior_boxes_this_month(db, sale)
-    return marginal_commission(prior, sale["quantity"], sale["unit_price"])
+    tiers = tiers_from_rows(db.commission_tiers.list())
+    return marginal_commission(prior, sale["quantity"], sale["unit_price"], tiers)
 
 
 def to_public(db: MockDB, sale: Record) -> Record:
@@ -99,7 +100,12 @@ def to_detail(db: MockDB, sale: Record) -> Record:
 
 def _resolve_rep_id(db: MockDB, payload_rep_id: Optional[str], acting_user: ProfilePublic) -> str:
     if acting_user.role == "rep":
-        # A rep always logs sales under their own name.
+        # A rep logs sales under their own name. Scanning someone else's QR (or
+        # any other attempt to name a different rep_id) is a misattribution
+        # attempt and is rejected outright, not silently corrected - the role
+        # check is the security boundary, not the UI that hides the field.
+        if payload_rep_id and payload_rep_id != acting_user.id:
+            raise ForbiddenError("This sale would credit another rep - ask an admin to log it.")
         return acting_user.id
     if not payload_rep_id:
         raise ValidationError("rep_id is required when logging a sale as an admin")

@@ -1,11 +1,14 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { api } from '../lib/api'
+import { useSearchParams } from 'react-router-dom'
+import { api, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useResource } from '../lib/useResource'
 import { currency, percent, shortDate } from '../lib/format'
 import type { CommissionTier, Customer, Product, Profile, SaleDetail } from '../types'
+import { BottomSheet } from '../components/BottomSheet'
 import {
+  Badge,
   Button,
   Card,
   EmptyState,
@@ -42,9 +45,16 @@ export function SalesPage() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
 
+  // A rep's QR code deep-links here as ?rep_id=<id> (see RepRedirectPage /
+  // ScanPage). Resolved against the active-reps list: unknown or inactive ids
+  // are indistinguishable from "invalid" and never silently fall back to self.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const repIdParam = searchParams.get('rep_id')
+
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const [logging, setLogging] = useState(false)
   const [editing, setEditing] = useState<SaleDetail | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
 
   const fetchSales = useCallback(
     () =>
@@ -68,6 +78,34 @@ export function SalesPage() {
   const products = useResource(fetchProducts)
   const tiers = useResource(fetchTiers)
 
+  const scannedRep = repIdParam
+    ? (reps.data ?? []).find((r) => r.id === repIdParam) ?? null
+    : null
+  // reps.data is null only until the first load; once it's in, an id that
+  // still isn't found is a real miss (removed rep, deactivated, or garbage).
+  const scannedRepInvalid = Boolean(repIdParam) && reps.data !== null && scannedRep === null
+
+  // Auto-open the log-sale modal once per scanned rep - not on every render,
+  // and not again after the user cancels out of it for the same rep.
+  const autoOpenedFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (scannedRep && autoOpenedFor.current !== scannedRep.id) {
+      autoOpenedFor.current = scannedRep.id
+      setLogging(true)
+    }
+  }, [scannedRep])
+
+  function clearScannedRep() {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('rep_id')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
   const totals = useMemo(() => {
     const rows = sales.data ?? []
     return {
@@ -88,6 +126,7 @@ export function SalesPage() {
     setEditing(null)
     sales.reload()
     products.reload() // stock moved
+    if (repIdParam) clearScannedRep()
   }
 
   async function remove(sale: SaleDetail) {
@@ -106,59 +145,20 @@ export function SalesPage() {
         <Button onClick={() => setLogging(true)}>+ Log a sale</Button>
       </div>
 
-      {/* Filters */}
-      <Card className="p-4">
+      {scannedRepInvalid && (
+        <ErrorNote message="This rep code is invalid — the rep may have been removed or deactivated." />
+      )}
+
+      {/* Filters - desktop: inline card. Mobile: a button opening a bottom sheet. */}
+      <Card className="hidden p-4 md:block">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <Field label="Rep">
-            <Select value={filters.rep_id} onChange={(e) => set('rep_id', e.target.value)}>
-              <option value="">All reps</option>
-              {(reps.data ?? []).map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Customer">
-            <Select
-              value={filters.customer_id}
-              onChange={(e) => set('customer_id', e.target.value)}
-            >
-              <option value="">All customers</option>
-              {(customers.data ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Product">
-            <Select
-              value={filters.product_id}
-              onChange={(e) => set('product_id', e.target.value)}
-            >
-              <option value="">All products</option>
-              {(products.data ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.sku}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="From">
-            <Input
-              type="date"
-              value={filters.date_from}
-              onChange={(e) => set('date_from', e.target.value)}
-            />
-          </Field>
-          <Field label="To">
-            <Input
-              type="date"
-              value={filters.date_to}
-              onChange={(e) => set('date_to', e.target.value)}
-            />
-          </Field>
+          <SalesFilterFields
+            filters={filters}
+            set={set}
+            reps={reps.data ?? []}
+            customers={customers.data ?? []}
+            products={products.data ?? []}
+          />
         </div>
         {anyFilter && (
           <button
@@ -169,6 +169,11 @@ export function SalesPage() {
           </button>
         )}
       </Card>
+      <div className="md:hidden">
+        <Button variant="secondary" onClick={() => setFiltersOpen(true)}>
+          Filters{Object.values(filters).some(Boolean) ? ' •' : ''}
+        </Button>
+      </div>
 
       {/* Summary */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -184,61 +189,137 @@ export function SalesPage() {
       ) : !sales.data || sales.data.length === 0 ? (
         <EmptyState title="No sales match these filters." hint="Log one to get started." />
       ) : (
-        <Table
-          head={
-            <tr>
-              <Th>Date</Th>
-              <Th>Order</Th>
-              <Th>Product</Th>
-              <Th>Customer</Th>
-              <Th>Rep</Th>
-              <Th className="text-right">Qty</Th>
-              <Th className="text-right">Unit</Th>
-              <Th className="text-right">Line total</Th>
-              <Th className="text-right">Comm.</Th>
-              <Th className="text-right">Actions</Th>
-            </tr>
-          }
-        >
-          {sales.data.map((s) => (
-            <tr key={s.id}>
-              <Td className="whitespace-nowrap text-content-secondary">{shortDate(s.sale_date)}</Td>
-              <Td className="font-mono text-xs">{s.order_id}</Td>
-              <Td>
-                <div className="font-medium">{s.product_name}</div>
-                <div className="text-xs text-content-muted">{s.product_sku}</div>
-              </Td>
-              <Td>{s.customer_name}</Td>
-              <Td className="text-content-secondary">{s.rep_name}</Td>
-              <Td className="text-right">{s.quantity}</Td>
-              <Td className="text-right text-content-secondary">{currency(s.unit_price)}</Td>
-              <Td className="text-right font-medium">{currency(s.line_total)}</Td>
-              <Td className="text-right">
-                {currency(s.commission_amount)}
-                <span className="ml-1 text-xs text-content-muted">
-                  ({percent(s.commission_pct)})
-                </span>
-              </Td>
-              <Td>
-                <div className="flex justify-end gap-2">
-                  <Button variant="secondary" onClick={() => setEditing(s)}>
+        <>
+          {/* Mobile: stacked cards */}
+          <div className="space-y-3 md:hidden">
+            {sales.data.map((s) => (
+              <Card key={s.id}>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-medium">{s.product_name}</p>
+                    <p className="text-xs text-content-muted">{s.product_sku}</p>
+                  </div>
+                  <p className="whitespace-nowrap text-xs text-content-secondary">
+                    {shortDate(s.sale_date)}
+                  </p>
+                </div>
+                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+                  <p className="text-content-secondary">
+                    Customer <span className="text-content">{s.customer_name}</span>
+                  </p>
+                  <p className="text-content-secondary">
+                    Rep <span className="text-content">{s.rep_name}</span>
+                  </p>
+                  <p className="text-content-secondary">
+                    Qty <span className="text-content">{s.quantity}</span> @{' '}
+                    <span className="text-content">{currency(s.unit_price)}</span>
+                  </p>
+                  <p className="text-content-secondary">
+                    Total <span className="font-medium text-content">{currency(s.line_total)}</span>
+                  </p>
+                  <p className="col-span-2 text-content-secondary">
+                    Commission{' '}
+                    <span className="text-content">
+                      {currency(s.commission_amount)} ({percent(s.commission_pct)})
+                    </span>
+                  </p>
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <Button variant="secondary" className="flex-1" onClick={() => setEditing(s)}>
                     Edit
                   </Button>
-                  <Button variant="ghost" onClick={() => remove(s)}>
+                  <Button variant="ghost" className="flex-1" onClick={() => remove(s)}>
                     Delete
                   </Button>
                 </div>
-              </Td>
-            </tr>
-          ))}
-        </Table>
+              </Card>
+            ))}
+          </div>
+
+          {/* Desktop: table */}
+          <div className="hidden md:block">
+            <Table
+              head={
+                <tr>
+                  <Th>Date</Th>
+                  <Th>Order</Th>
+                  <Th>Product</Th>
+                  <Th>Customer</Th>
+                  <Th>Rep</Th>
+                  <Th className="text-right">Qty</Th>
+                  <Th className="text-right">Unit</Th>
+                  <Th className="text-right">Line total</Th>
+                  <Th className="text-right">Comm.</Th>
+                  <Th className="text-right">Actions</Th>
+                </tr>
+              }
+            >
+              {sales.data.map((s) => (
+                <tr key={s.id}>
+                  <Td className="whitespace-nowrap text-content-secondary">{shortDate(s.sale_date)}</Td>
+                  <Td className="font-mono text-xs">{s.order_id}</Td>
+                  <Td>
+                    <div className="font-medium">{s.product_name}</div>
+                    <div className="text-xs text-content-muted">{s.product_sku}</div>
+                  </Td>
+                  <Td>{s.customer_name}</Td>
+                  <Td className="text-content-secondary">{s.rep_name}</Td>
+                  <Td className="text-right">{s.quantity}</Td>
+                  <Td className="text-right text-content-secondary">{currency(s.unit_price)}</Td>
+                  <Td className="text-right font-medium">{currency(s.line_total)}</Td>
+                  <Td className="text-right">
+                    {currency(s.commission_amount)}
+                    <span className="ml-1 text-xs text-content-muted">
+                      ({percent(s.commission_pct)})
+                    </span>
+                  </Td>
+                  <Td>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="secondary" onClick={() => setEditing(s)}>
+                        Edit
+                      </Button>
+                      <Button variant="ghost" onClick={() => remove(s)}>
+                        Delete
+                      </Button>
+                    </div>
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        </>
       )}
+
+      <BottomSheet open={filtersOpen} title="Filters" onClose={() => setFiltersOpen(false)}>
+        <div className="space-y-4">
+          <SalesFilterFields
+            filters={filters}
+            set={set}
+            reps={reps.data ?? []}
+            customers={customers.data ?? []}
+            products={products.data ?? []}
+            stacked
+          />
+          {anyFilter && (
+            <button
+              className="text-sm text-accent hover:underline"
+              onClick={() => setFilters(NO_FILTERS)}
+            >
+              Clear filters
+            </button>
+          )}
+          <Button className="w-full" onClick={() => setFiltersOpen(false)}>
+            Show results
+          </Button>
+        </div>
+      </BottomSheet>
 
       <Modal open={logging} title="Log a sale" onClose={() => setLogging(false)}>
         <LogSaleForm
           isAdmin={isAdmin}
           repName={user?.name ?? ''}
           reps={reps.data ?? []}
+          lockedRep={scannedRep}
           customers={(customers.data ?? []).filter((c) => c.is_active)}
           products={(products.data ?? []).filter((p) => p.is_active)}
           onCancel={() => setLogging(false)}
@@ -270,6 +351,63 @@ export function SalesPage() {
   )
 }
 
+function SalesFilterFields({
+  filters,
+  set,
+  reps,
+  customers,
+  products,
+  stacked = false,
+}: {
+  filters: Filters
+  set: <K extends keyof Filters>(key: K, value: string) => void
+  reps: Profile[]
+  customers: Customer[]
+  products: Product[]
+  stacked?: boolean
+}) {
+  return (
+    <div className={stacked ? 'space-y-3' : 'contents'}>
+      <Field label="Rep">
+        <Select value={filters.rep_id} onChange={(e) => set('rep_id', e.target.value)}>
+          <option value="">All reps</option>
+          {reps.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Customer">
+        <Select value={filters.customer_id} onChange={(e) => set('customer_id', e.target.value)}>
+          <option value="">All customers</option>
+          {customers.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Product">
+        <Select value={filters.product_id} onChange={(e) => set('product_id', e.target.value)}>
+          <option value="">All products</option>
+          {products.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.sku}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="From">
+        <Input type="date" value={filters.date_from} onChange={(e) => set('date_from', e.target.value)} />
+      </Field>
+      <Field label="To">
+        <Input type="date" value={filters.date_to} onChange={(e) => set('date_to', e.target.value)} />
+      </Field>
+    </div>
+  )
+}
+
 function CommissionScheduleNote({ tiers }: { tiers: CommissionTier[] | null }) {
   if (!tiers || tiers.length === 0) return null
   const parts = tiers.map((t) => {
@@ -296,6 +434,7 @@ function LogSaleForm({
   isAdmin,
   repName,
   reps,
+  lockedRep,
   customers,
   products,
   onSubmit,
@@ -304,6 +443,11 @@ function LogSaleForm({
   isAdmin: boolean
   repName: string
   reps: Profile[]
+  /** Set when this form was opened via a rep's QR code - the rep field is
+   * locked to them and the sale is always submitted with their rep_id, for
+   * either an admin (who can log for anyone) or a rep (who the API will
+   * reject with 403 unless it's their own code - see sales_service). */
+  lockedRep: Profile | null
   customers: Customer[]
   products: Product[]
   onSubmit: (body: Record<string, unknown>) => Promise<void>
@@ -328,7 +472,7 @@ function LogSaleForm({
       setError('Pick a product and a customer.')
       return
     }
-    if (isAdmin && !repId) {
+    if (!lockedRep && isAdmin && !repId) {
       setError('Pick which rep this sale belongs to.')
       return
     }
@@ -345,10 +489,16 @@ function LogSaleForm({
         quantity: Math.floor(qty),
         sale_date: saleDate || undefined,
         order_id: orderId.trim() || undefined,
-        ...(isAdmin ? { rep_id: repId } : {}),
+        ...(lockedRep ? { rep_id: lockedRep.id } : isAdmin ? { rep_id: repId } : {}),
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not log the sale.')
+      setError(
+        err instanceof ApiError && err.status === 403
+          ? 'This sale would credit another rep — ask an admin to log it.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not log the sale.',
+      )
     } finally {
       setBusy(false)
     }
@@ -386,7 +536,14 @@ function LogSaleForm({
         </Select>
       </Field>
 
-      {isAdmin ? (
+      {lockedRep ? (
+        <Field label="Rep">
+          <div className="flex items-center gap-2 rounded-lg border border-border-subtle bg-surface px-3 py-2">
+            <span className="text-sm font-medium text-content">{lockedRep.name}</span>
+            <Badge tone="accent">via QR scan</Badge>
+          </div>
+        </Field>
+      ) : isAdmin ? (
         <Field label="Rep" htmlFor="s-rep">
           <Select id="s-rep" value={repId} onChange={(e) => setRepId(e.target.value)}>
             <option value="">Select a rep…</option>
@@ -437,7 +594,9 @@ function LogSaleForm({
       )}
       {error && <ErrorNote message={error} />}
 
-      <div className="flex justify-end gap-2 pt-1">
+      {/* Sticky on mobile so the primary action stays reachable while the form
+          scrolls under it; a plain trailing row again from md: up. */}
+      <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 border-t border-border-subtle bg-card px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:mb-0 md:border-0 md:bg-transparent md:px-0 md:py-0 md:pt-1">
         <Button type="button" variant="secondary" onClick={onCancel}>
           Cancel
         </Button>

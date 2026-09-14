@@ -71,6 +71,23 @@ export interface CommissionTier {
   rate_pct: number
 }
 
+/** One row as the admin edits it before saving; from_box is derived server-side. */
+export interface CommissionTierInput {
+  to_box: number | null
+  rate_pct: number
+}
+
+export interface CommissionAdjustment {
+  id: string
+  rep_id: string
+  rep_name: string
+  amount: number // signed: + bonus, - deduction
+  reason: string
+  effective_date: string
+  created_by: string
+  created_at: string
+}
+
 export interface Period {
   date_from: string
   date_to: string
@@ -114,7 +131,9 @@ export interface CommissionReportRow {
   rep_name: string
   units: number
   revenue: number
-  commission: number
+  base_commission: number // from the tier schedule
+  adjustments: number // manual bonuses (+) / deductions (-)
+  commission: number // base_commission + adjustments
   sales_count: number
   effective_pct: number
 }

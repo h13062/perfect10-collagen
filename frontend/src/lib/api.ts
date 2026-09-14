@@ -114,6 +114,7 @@ export const api = {
   get: <T>(path: string, params?: RequestOptions['params']) =>
     request<T>(path, { params }),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
+  put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 }
@@ -129,4 +130,33 @@ export async function apiGetOptional<T>(
     if (err instanceof ApiError && err.status === 404) return null
     throw err
   }
+}
+
+/**
+ * GET a binary response (e.g. a QR SVG) with the same auth header as everything
+ * else. A plain `<img src="/api/...">` can't carry an Authorization header, so
+ * anything under `/api` that isn't public JSON has to go through here and be
+ * turned into an object URL - see lib/useAuthedImage.ts.
+ */
+export async function fetchBlob(path: string): Promise<Blob> {
+  const headers: Record<string, string> = {}
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const res = await fetch(buildUrl(path), { headers })
+  if (!res.ok) {
+    if (res.status === 401) onUnauthorized?.()
+    let detail: unknown = null
+    try {
+      detail = await res.json()
+    } catch {
+      /* body wasn't JSON (or was empty) - fall back to the status text below */
+    }
+    const message =
+      detail && typeof detail === 'object' && 'detail' in detail
+        ? messageFromDetail((detail as { detail: unknown }).detail, res.status)
+        : `Request failed (${res.status})`
+    throw new ApiError(res.status, message, detail)
+  }
+  return res.blob()
 }

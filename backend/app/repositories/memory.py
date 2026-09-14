@@ -157,12 +157,17 @@ class MockDB:
         self.customers = CustomerRepository()
         self.products = ProductRepository()
         self.sales = SaleRepository()
+        # Admin-managed commission config: one row per tier, one row per adjustment.
+        self.commission_tiers = InMemoryRepository()
+        self.commission_adjustments = InMemoryRepository()
 
     def reset(self) -> None:
         self.profiles.clear()
         self.customers.clear()
         self.products.clear()
         self.sales.clear()
+        self.commission_tiers.clear()
+        self.commission_adjustments.clear()
 
 
 _db = MockDB()

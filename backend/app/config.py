@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     seed_admin_email: str = "admin@collagencrm.com"
     seed_admin_password: str = "admin1234"
 
+    # --- QR attribution (Sprint 6) ---
+    # Base URL encoded inside a rep's QR code, e.g. http://localhost:5173/r/<id>.
+    # Point this at a tunnel URL (cloudflared/ngrok) to test scanning from a phone.
+    public_base_url: str = "http://localhost:5173"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

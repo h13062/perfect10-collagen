@@ -87,3 +87,41 @@ One line per real bug found and fixed: symptom -> root cause -> fix.
   $2,976 → $2,083). Renamed the field across schemas, seed, `sales_service`,
   `types.ts`, the Inventory + Sales pages, and ~6 tests. Added a "Margin" column
   to Inventory. 136 tests green.
+
+## Sprint 6 — QR rep attribution + mobile pass
+
+- **A rep naming another rep's `rep_id` was silently corrected, not rejected.**
+  The QR flow requires that scanning someone else's code be refused outright
+  (403), but `sales_service._resolve_rep_id` only ever looked at
+  `acting_user.id` for a rep caller and ignored whatever `rep_id` they'd sent -
+  so `test_rep_sale_is_attributed_to_the_acting_rep` actually asserted the
+  *wrong* rep-scan case (Miles's id in the payload, 201 credited to Dana) as
+  correct. Fixed `_resolve_rep_id` to raise a new `ForbiddenError` (403) when a
+  rep names a `rep_id` that isn't their own; omitting `rep_id` (or naming
+  themselves) still defaults to self, unchanged. Split the old test into three:
+  omitted-defaults-to-self, self-is-a-no-op, and cross-rep-is-403. Verified live
+  against a running server (see the three-way curl check: rep→rep 403 with the
+  "ask an admin" message, admin→rep 201, rep→self 201).
+- **`<img src="/api/profiles/me/qr.svg">` can't carry the app's auth token.**
+  The brief's MyQr/RepQr design assumes a plain `<img src>`, but this app's auth
+  is `Authorization: Bearer <token>` (no cookies) - a browser `<img>`/`<a
+  download>` request can't attach custom headers, so it would 401 against every
+  QR endpoint. Fixed by fetching the SVG through the existing authenticated
+  `fetch` wrapper (`api.fetchBlob`) and handing the page a `blob:` object URL
+  (`useAuthedImage`) instead of the raw API path; the backend SVG stays the
+  only source of truth, nothing is regenerated client-side.
+- No other functional bugs: `pytest` green (164 → 176 tests) on the first full
+  run after wiring the QR routes + commission-report-shaped tests through.
+
+## Post-Sprint 6 — inventory locked to admin
+
+- **Not a bug — a permissions change requested by the user.** Product
+  create/update/restock/deactivate had been open to any authenticated user
+  since Sprint 2 (a documented brief-gap decision). User asked for reps to
+  lose write access to Inventory entirely. Added `require_admin` to those four
+  routes on `/api/products` (reads unchanged — a rep still needs stock levels
+  to log a sale); Inventory page now hides Add/Edit/Restock/Deactivate (and
+  their column) for a rep account rather than showing-then-403ing. No existing
+  test exercised a rep writing to products, so nothing broke; added 5 tests
+  covering rep-read-ok / rep-write-403 on all four routes. `pytest` green
+  (176 → 181 tests).

@@ -6,6 +6,8 @@ import type {
   TextareaHTMLAttributes,
 } from 'react'
 import { useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import type { LinkProps } from 'react-router-dom'
 
 // --------------------------------------------------------------------------- //
 // Button
@@ -20,17 +22,28 @@ const buttonVariants: Record<Variant, string> = {
   ghost: 'text-content-secondary hover:text-content hover:bg-card',
 }
 
+// min-h-11 (44px) meets the touch-target minimum on phones; md: and up drops
+// back to the tighter desktop sizing driven by the px-3.5/py-2 padding alone.
+const buttonBase =
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 md:min-h-0'
+
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
 }
 
 export function Button({ variant = 'primary', className = '', ...props }: ButtonProps) {
   return (
-    <button
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${buttonVariants[variant]} ${className}`}
-      {...props}
-    />
+    <button className={`${buttonBase} ${buttonVariants[variant]} ${className}`} {...props} />
   )
+}
+
+/** Same visual treatment as Button, but a router <Link> - for actions that navigate. */
+export function LinkButton({
+  variant = 'secondary',
+  className = '',
+  ...props
+}: LinkProps & { variant?: Variant }) {
+  return <Link className={`${buttonBase} ${buttonVariants[variant]} ${className}`} {...props} />
 }
 
 // --------------------------------------------------------------------------- //

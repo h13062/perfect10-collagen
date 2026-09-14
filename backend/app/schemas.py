@@ -182,6 +182,45 @@ class CommissionTier(BaseModel):
     rate_pct: float
 
 
+class CommissionTierInput(BaseModel):
+    """One tier as submitted by the admin. ``from_box`` is derived on save."""
+
+    to_box: Optional[int] = Field(default=None, ge=1, description="Upper box cap; null = top tier")
+    rate_pct: float = Field(ge=0, le=100)
+
+
+class CommissionScheduleUpdate(BaseModel):
+    tiers: list[CommissionTierInput] = Field(min_length=1, max_length=12)
+
+
+class CommissionAdjustmentBase(BaseModel):
+    rep_id: str
+    amount: float = Field(description="Signed dollars: positive = bonus, negative = deduction")
+    reason: str = Field(min_length=1, max_length=200)
+    effective_date: Optional[date] = None  # defaults to today; sets the period it lands in
+
+
+class CommissionAdjustmentCreate(CommissionAdjustmentBase):
+    pass
+
+
+class CommissionAdjustmentUpdate(BaseModel):
+    amount: Optional[float] = None
+    reason: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    effective_date: Optional[date] = None
+
+
+class CommissionAdjustmentPublic(BaseModel):
+    id: str
+    rep_id: str
+    rep_name: str
+    amount: float
+    reason: str
+    effective_date: str
+    created_by: str
+    created_at: str
+
+
 # --------------------------------------------------------------------------- #
 # Dashboard & reports
 # --------------------------------------------------------------------------- #
@@ -228,9 +267,26 @@ class CommissionReportRow(BaseModel):
     rep_name: str
     units: int
     revenue: float
-    commission: float
+    base_commission: float  # from the tier schedule
+    adjustments: float  # manual bonuses (+) / deductions (-) in the period
+    commission: float  # base_commission + adjustments — what the rep is paid
     sales_count: int
-    effective_pct: float
+    effective_pct: float  # commission / revenue
+
+
+class GenerateSalesRequest(BaseModel):
+    """Demo helper: fabricate random sales history for one rep or the whole team."""
+
+    rep_id: Optional[str] = None  # None = every active rep
+    months: int = Field(default=1, ge=1, le=12)
+    max_orders_per_day: int = Field(default=2, ge=1, le=10)
+    seed: Optional[int] = None  # fix for reproducible output
+
+
+class GenerateSalesResponse(BaseModel):
+    created: int
+    rep_ids: list[str]
+    period: Period
 
 
 class CommissionReportResponse(BaseModel):

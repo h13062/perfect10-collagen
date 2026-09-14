@@ -163,10 +163,28 @@ def test_deleting_an_earlier_sale_lowers_a_later_sales_commission(client, db, ad
 # --------------------------------------------------------------------------- #
 # Rep attribution
 # --------------------------------------------------------------------------- #
-def test_rep_sale_is_attributed_to_the_acting_rep(client, rep_h, a_customer, a_product):
-    resp = _log(client, rep_h, a_product["id"], a_customer, 1, rep_id=REP_MILES)
+def test_rep_sale_defaults_to_the_acting_rep_when_rep_id_omitted(
+    client, rep_h, a_customer, a_product
+):
+    resp = _log(client, rep_h, a_product["id"], a_customer, 1)
     assert resp.status_code == 201
     assert resp.json()["rep_id"] == REP_DANA
+
+
+def test_rep_naming_themselves_is_a_no_op(client, rep_h, a_customer, a_product):
+    resp = _log(client, rep_h, a_product["id"], a_customer, 1, rep_id=REP_DANA)
+    assert resp.status_code == 201
+    assert resp.json()["rep_id"] == REP_DANA
+
+
+def test_rep_cannot_log_a_sale_for_another_rep(client, db, rep_h, a_customer, a_product):
+    # Sprint 6 (QR attribution): scanning another rep's code must not silently
+    # attribute the sale to the scanner - the API rejects it outright.
+    before = len(db.sales.list())
+    resp = _log(client, rep_h, a_product["id"], a_customer, 1, rep_id=REP_MILES)
+    assert resp.status_code == 403
+    assert "another rep" in resp.json()["detail"].lower()
+    assert len(db.sales.list()) == before
 
 
 def test_admin_must_specify_a_rep(client, admin_h, a_customer, a_product):

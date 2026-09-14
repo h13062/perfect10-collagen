@@ -3,9 +3,11 @@ import type { FormEvent } from 'react'
 import { api } from '../lib/api'
 import { useResource } from '../lib/useResource'
 import type { Customer, Profile } from '../types'
+import { BottomSheet } from '../components/BottomSheet'
 import {
   Badge,
   Button,
+  Card,
   EmptyState,
   ErrorNote,
   Field,
@@ -74,6 +76,8 @@ export function CustomersPage() {
 
   const [editing, setEditing] = useState<Customer | null>(null)
   const [creating, setCreating] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const activeFilterCount = (search.trim() ? 1 : 0) + (includeInactive ? 1 : 0)
 
   function afterSave() {
     setCreating(false)
@@ -104,21 +108,19 @@ export function CustomersPage() {
         <Button onClick={() => setCreating(true)}>+ Add customer</Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          placeholder="Search name or email…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="max-w-xs"
+      {/* Desktop: inline filters. Mobile: a button that opens a bottom sheet. */}
+      <div className="hidden items-center gap-3 md:flex">
+        <CustomerFilterFields
+          search={search}
+          onSearch={setSearch}
+          includeInactive={includeInactive}
+          onIncludeInactive={setIncludeInactive}
         />
-        <label className="flex items-center gap-2 text-sm text-content-secondary">
-          <input
-            type="checkbox"
-            checked={includeInactive}
-            onChange={(e) => setIncludeInactive(e.target.checked)}
-          />
-          Show inactive
-        </label>
+      </div>
+      <div className="md:hidden">
+        <Button variant="secondary" onClick={() => setFiltersOpen(true)}>
+          Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+        </Button>
       </div>
 
       {customers.error && <ErrorNote message={customers.error} />}
@@ -127,52 +129,107 @@ export function CustomersPage() {
       ) : !customers.data || customers.data.length === 0 ? (
         <EmptyState title="No customers match." hint="Try clearing the search or add one." />
       ) : (
-        <Table
-          head={
-            <tr>
-              <Th>Name</Th>
-              <Th>Contact</Th>
-              <Th>Assigned rep</Th>
-              <Th>Status</Th>
-              <Th className="text-right">Actions</Th>
-            </tr>
-          }
-        >
-          {customers.data.map((c) => (
-            <tr key={c.id} className={c.is_active ? '' : 'opacity-60'}>
-              <Td className="font-medium">{c.name}</Td>
-              <Td className="text-content-secondary">
-                <div>{c.email ?? '—'}</div>
-                <div className="text-xs text-content-muted">{c.phone ?? ''}</div>
-              </Td>
-              <Td className="text-content-secondary">{repName(c.assigned_rep_id)}</Td>
-              <Td>
-                {c.is_active ? (
-                  <Badge tone="positive">Active</Badge>
-                ) : (
-                  <Badge tone="danger">Inactive</Badge>
-                )}
-              </Td>
-              <Td>
-                <div className="flex justify-end gap-2">
-                  <Button variant="secondary" onClick={() => setEditing(c)}>
+        <>
+          {/* Mobile: stacked cards */}
+          <div className="space-y-3 md:hidden">
+            {customers.data.map((c) => (
+              <Card key={c.id} className={c.is_active ? '' : 'opacity-60'}>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium">{c.name}</p>
+                  {c.is_active ? (
+                    <Badge tone="positive">Active</Badge>
+                  ) : (
+                    <Badge tone="danger">Inactive</Badge>
+                  )}
+                </div>
+                <p className="mt-1 text-sm text-content-secondary">{c.email ?? '—'}</p>
+                {c.phone && <p className="text-sm text-content-muted">{c.phone}</p>}
+                <p className="mt-1 text-sm text-content-secondary">
+                  Rep: {repName(c.assigned_rep_id)}
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <Button variant="secondary" className="flex-1" onClick={() => setEditing(c)}>
                     Edit
                   </Button>
                   {c.is_active ? (
-                    <Button variant="ghost" onClick={() => deactivate(c)}>
+                    <Button variant="ghost" className="flex-1" onClick={() => deactivate(c)}>
                       Deactivate
                     </Button>
                   ) : (
-                    <Button variant="ghost" onClick={() => reactivate(c)}>
+                    <Button variant="ghost" className="flex-1" onClick={() => reactivate(c)}>
                       Reactivate
                     </Button>
                   )}
                 </div>
-              </Td>
-            </tr>
-          ))}
-        </Table>
+              </Card>
+            ))}
+          </div>
+
+          {/* Desktop: table */}
+          <div className="hidden md:block">
+            <Table
+              head={
+                <tr>
+                  <Th>Name</Th>
+                  <Th>Contact</Th>
+                  <Th>Assigned rep</Th>
+                  <Th>Status</Th>
+                  <Th className="text-right">Actions</Th>
+                </tr>
+              }
+            >
+              {customers.data.map((c) => (
+                <tr key={c.id} className={c.is_active ? '' : 'opacity-60'}>
+                  <Td className="font-medium">{c.name}</Td>
+                  <Td className="text-content-secondary">
+                    <div>{c.email ?? '—'}</div>
+                    <div className="text-xs text-content-muted">{c.phone ?? ''}</div>
+                  </Td>
+                  <Td className="text-content-secondary">{repName(c.assigned_rep_id)}</Td>
+                  <Td>
+                    {c.is_active ? (
+                      <Badge tone="positive">Active</Badge>
+                    ) : (
+                      <Badge tone="danger">Inactive</Badge>
+                    )}
+                  </Td>
+                  <Td>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="secondary" onClick={() => setEditing(c)}>
+                        Edit
+                      </Button>
+                      {c.is_active ? (
+                        <Button variant="ghost" onClick={() => deactivate(c)}>
+                          Deactivate
+                        </Button>
+                      ) : (
+                        <Button variant="ghost" onClick={() => reactivate(c)}>
+                          Reactivate
+                        </Button>
+                      )}
+                    </div>
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        </>
       )}
+
+      <BottomSheet open={filtersOpen} title="Filters" onClose={() => setFiltersOpen(false)}>
+        <div className="space-y-4">
+          <CustomerFilterFields
+            search={search}
+            onSearch={setSearch}
+            includeInactive={includeInactive}
+            onIncludeInactive={setIncludeInactive}
+            stacked
+          />
+          <Button className="w-full" onClick={() => setFiltersOpen(false)}>
+            Show results
+          </Button>
+        </div>
+      </BottomSheet>
 
       <Modal open={creating} title="Add customer" onClose={() => setCreating(false)}>
         <CustomerForm
@@ -206,6 +263,39 @@ export function CustomersPage() {
         )}
       </Modal>
     </div>
+  )
+}
+
+function CustomerFilterFields({
+  search,
+  onSearch,
+  includeInactive,
+  onIncludeInactive,
+  stacked = false,
+}: {
+  search: string
+  onSearch: (v: string) => void
+  includeInactive: boolean
+  onIncludeInactive: (v: boolean) => void
+  stacked?: boolean
+}) {
+  return (
+    <>
+      <Input
+        placeholder="Search name or email…"
+        value={search}
+        onChange={(e) => onSearch(e.target.value)}
+        className={stacked ? undefined : 'max-w-xs'}
+      />
+      <label className="flex items-center gap-2 text-sm text-content-secondary">
+        <input
+          type="checkbox"
+          checked={includeInactive}
+          onChange={(e) => onIncludeInactive(e.target.checked)}
+        />
+        Show inactive
+      </label>
+    </>
   )
 }
 

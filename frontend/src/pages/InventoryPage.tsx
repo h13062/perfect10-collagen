@@ -1,12 +1,15 @@
 import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import { useResource } from '../lib/useResource'
 import { currency, percent } from '../lib/format'
 import type { Product } from '../types'
+import { BottomSheet } from '../components/BottomSheet'
 import {
   Badge,
   Button,
+  Card,
   EmptyState,
   ErrorNote,
   Field,
@@ -70,6 +73,9 @@ function marginPct(p: Product): number {
 }
 
 export function InventoryPage() {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
+
   const [search, setSearch] = useState('')
   const [includeInactive, setIncludeInactive] = useState(false)
   const [lowOnly, setLowOnly] = useState(false)
@@ -88,6 +94,8 @@ export function InventoryPage() {
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [restocking, setRestocking] = useState<Product | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const activeFilterCount = (search.trim() ? 1 : 0) + (lowOnly ? 1 : 0) + (includeInactive ? 1 : 0)
 
   function afterSave() {
     setCreating(false)
@@ -116,28 +124,23 @@ export function InventoryPage() {
             {products.data ? `${products.data.length} shown` : ' '}
           </p>
         </div>
-        <Button onClick={() => setCreating(true)}>+ Add product</Button>
+        {isAdmin && <Button onClick={() => setCreating(true)}>+ Add product</Button>}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          placeholder="Search name or SKU…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="max-w-xs"
+      <div className="hidden flex-wrap items-center gap-3 md:flex">
+        <InventoryFilterFields
+          search={search}
+          onSearch={setSearch}
+          lowOnly={lowOnly}
+          onLowOnly={setLowOnly}
+          includeInactive={includeInactive}
+          onIncludeInactive={setIncludeInactive}
         />
-        <label className="flex items-center gap-2 text-sm text-content-secondary">
-          <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} />
-          Low stock only
-        </label>
-        <label className="flex items-center gap-2 text-sm text-content-secondary">
-          <input
-            type="checkbox"
-            checked={includeInactive}
-            onChange={(e) => setIncludeInactive(e.target.checked)}
-          />
-          Show inactive
-        </label>
+      </div>
+      <div className="md:hidden">
+        <Button variant="secondary" onClick={() => setFiltersOpen(true)}>
+          Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+        </Button>
       </div>
 
       {products.error && <ErrorNote message={products.error} />}
@@ -146,63 +149,142 @@ export function InventoryPage() {
       ) : !products.data || products.data.length === 0 ? (
         <EmptyState title="No products match." />
       ) : (
-        <Table
-          head={
-            <tr>
-              <Th>SKU</Th>
-              <Th>Name</Th>
-              <Th className="text-right">Cost</Th>
-              <Th className="text-right">Wholesale</Th>
-              <Th className="text-right">Retail</Th>
-              <Th className="text-right">Margin</Th>
-              <Th className="text-right">Stock</Th>
-              <Th>Status</Th>
-              <Th className="text-right">Actions</Th>
-            </tr>
-          }
-        >
-          {products.data.map((p) => (
-            <tr key={p.id} className={p.is_active ? '' : 'opacity-60'}>
-              <Td className="font-mono text-xs">{p.sku}</Td>
-              <Td className="font-medium">{p.name}</Td>
-              <Td className="text-right text-content-secondary">{currency(p.cost_price)}</Td>
-              <Td className="text-right font-medium">{currency(p.wholesale_price)}</Td>
-              <Td className="text-right text-content-secondary">{currency(p.retail_price)}</Td>
-              <Td className="text-right text-content-secondary">{percent(marginPct(p))}</Td>
-              <Td className="text-right">
-                {p.stock_qty}
-                <span className="ml-1 text-xs text-content-muted">/ {p.low_stock_threshold}</span>
-              </Td>
-              <Td>
-                <div className="flex flex-wrap gap-1">
-                  {p.is_low_stock && <Badge tone="warning">Low stock</Badge>}
-                  {!p.is_active && <Badge tone="danger">Inactive</Badge>}
-                  {p.is_active && !p.is_low_stock && <Badge tone="positive">OK</Badge>}
+        <>
+          {/* Mobile: stacked cards */}
+          <div className="space-y-3 md:hidden">
+            {products.data.map((p) => (
+              <Card key={p.id} className={p.is_active ? '' : 'opacity-60'}>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-medium">{p.name}</p>
+                    <p className="font-mono text-xs text-content-muted">{p.sku}</p>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-1">
+                    {p.is_low_stock && <Badge tone="warning">Low stock</Badge>}
+                    {!p.is_active && <Badge tone="danger">Inactive</Badge>}
+                    {p.is_active && !p.is_low_stock && <Badge tone="positive">OK</Badge>}
+                  </div>
                 </div>
-              </Td>
-              <Td>
-                <div className="flex justify-end gap-2">
-                  <Button variant="secondary" onClick={() => setRestocking(p)}>
-                    Restock
-                  </Button>
-                  <Button variant="secondary" onClick={() => setEditing(p)}>
-                    Edit
-                  </Button>
-                  {p.is_active ? (
-                    <Button variant="ghost" onClick={() => deactivate(p)}>
-                      Deactivate
+                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+                  <p className="text-content-secondary">
+                    Wholesale <span className="font-medium text-content">{currency(p.wholesale_price)}</span>
+                  </p>
+                  <p className="text-content-secondary">
+                    Retail <span className="text-content">{currency(p.retail_price)}</span>
+                  </p>
+                  <p className="text-content-secondary">
+                    Margin <span className="text-content">{percent(marginPct(p))}</span>
+                  </p>
+                  <p className="text-content-secondary">
+                    Stock{' '}
+                    <span className="text-content">
+                      {p.stock_qty} / {p.low_stock_threshold}
+                    </span>
+                  </p>
+                </div>
+                {isAdmin && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button variant="secondary" className="flex-1" onClick={() => setRestocking(p)}>
+                      Restock
                     </Button>
-                  ) : (
-                    <Button variant="ghost" onClick={() => reactivate(p)}>
-                      Reactivate
+                    <Button variant="secondary" className="flex-1" onClick={() => setEditing(p)}>
+                      Edit
                     </Button>
+                    {p.is_active ? (
+                      <Button variant="ghost" className="flex-1" onClick={() => deactivate(p)}>
+                        Deactivate
+                      </Button>
+                    ) : (
+                      <Button variant="ghost" className="flex-1" onClick={() => reactivate(p)}>
+                        Reactivate
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+
+          {/* Desktop: table */}
+          <div className="hidden md:block">
+            <Table
+              head={
+                <tr>
+                  <Th>SKU</Th>
+                  <Th>Name</Th>
+                  <Th className="text-right">Cost</Th>
+                  <Th className="text-right">Wholesale</Th>
+                  <Th className="text-right">Retail</Th>
+                  <Th className="text-right">Margin</Th>
+                  <Th className="text-right">Stock</Th>
+                  <Th>Status</Th>
+                  {isAdmin && <Th className="text-right">Actions</Th>}
+                </tr>
+              }
+            >
+              {products.data.map((p) => (
+                <tr key={p.id} className={p.is_active ? '' : 'opacity-60'}>
+                  <Td className="font-mono text-xs">{p.sku}</Td>
+                  <Td className="font-medium">{p.name}</Td>
+                  <Td className="text-right text-content-secondary">{currency(p.cost_price)}</Td>
+                  <Td className="text-right font-medium">{currency(p.wholesale_price)}</Td>
+                  <Td className="text-right text-content-secondary">{currency(p.retail_price)}</Td>
+                  <Td className="text-right text-content-secondary">{percent(marginPct(p))}</Td>
+                  <Td className="text-right">
+                    {p.stock_qty}
+                    <span className="ml-1 text-xs text-content-muted">/ {p.low_stock_threshold}</span>
+                  </Td>
+                  <Td>
+                    <div className="flex flex-wrap gap-1">
+                      {p.is_low_stock && <Badge tone="warning">Low stock</Badge>}
+                      {!p.is_active && <Badge tone="danger">Inactive</Badge>}
+                      {p.is_active && !p.is_low_stock && <Badge tone="positive">OK</Badge>}
+                    </div>
+                  </Td>
+                  {isAdmin && (
+                    <Td>
+                      <div className="flex justify-end gap-2">
+                        <Button variant="secondary" onClick={() => setRestocking(p)}>
+                          Restock
+                        </Button>
+                        <Button variant="secondary" onClick={() => setEditing(p)}>
+                          Edit
+                        </Button>
+                        {p.is_active ? (
+                          <Button variant="ghost" onClick={() => deactivate(p)}>
+                            Deactivate
+                          </Button>
+                        ) : (
+                          <Button variant="ghost" onClick={() => reactivate(p)}>
+                            Reactivate
+                          </Button>
+                        )}
+                      </div>
+                    </Td>
                   )}
-                </div>
-              </Td>
-            </tr>
-          ))}
-        </Table>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        </>
       )}
+
+      <BottomSheet open={filtersOpen} title="Filters" onClose={() => setFiltersOpen(false)}>
+        <div className="space-y-4">
+          <InventoryFilterFields
+            search={search}
+            onSearch={setSearch}
+            lowOnly={lowOnly}
+            onLowOnly={setLowOnly}
+            includeInactive={includeInactive}
+            onIncludeInactive={setIncludeInactive}
+            stacked
+          />
+          <Button className="w-full" onClick={() => setFiltersOpen(false)}>
+            Show results
+          </Button>
+        </div>
+      </BottomSheet>
 
       <Modal open={creating} title="Add product" onClose={() => setCreating(false)}>
         <ProductForm
@@ -254,6 +336,47 @@ export function InventoryPage() {
         )}
       </Modal>
     </div>
+  )
+}
+
+function InventoryFilterFields({
+  search,
+  onSearch,
+  lowOnly,
+  onLowOnly,
+  includeInactive,
+  onIncludeInactive,
+  stacked = false,
+}: {
+  search: string
+  onSearch: (v: string) => void
+  lowOnly: boolean
+  onLowOnly: (v: boolean) => void
+  includeInactive: boolean
+  onIncludeInactive: (v: boolean) => void
+  stacked?: boolean
+}) {
+  return (
+    <>
+      <Input
+        placeholder="Search name or SKU…"
+        value={search}
+        onChange={(e) => onSearch(e.target.value)}
+        className={stacked ? undefined : 'max-w-xs'}
+      />
+      <label className="flex items-center gap-2 text-sm text-content-secondary">
+        <input type="checkbox" checked={lowOnly} onChange={(e) => onLowOnly(e.target.checked)} />
+        Low stock only
+      </label>
+      <label className="flex items-center gap-2 text-sm text-content-secondary">
+        <input
+          type="checkbox"
+          checked={includeInactive}
+          onChange={(e) => onIncludeInactive(e.target.checked)}
+        />
+        Show inactive
+      </label>
+    </>
   )
 }
 

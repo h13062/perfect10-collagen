@@ -1,8 +1,12 @@
 """Team / profile business rules (admin-managed)."""
 from __future__ import annotations
 
+import io
 import logging
 from typing import Optional
+
+import qrcode
+import qrcode.image.svg
 
 from app.repositories.base import Record
 from app.repositories.memory import MockDB
@@ -91,6 +95,22 @@ def deactivate_profile(db: MockDB, profile_id: str, acting_user: ProfilePublic) 
     _guard_admin_and_self(existing, {"is_active": False}, acting_user, db)
     db.profiles.update(profile_id, {"is_active": False})
     logger.info("Deactivated profile %s", profile_id)
+
+
+def qr_svg(db: MockDB, profile_id: str, base_url: str) -> bytes:
+    """An SVG QR code encoding ``{base_url}/r/{profile_id}`` - scanning it opens
+    the Log-a-sale form with this profile pre-filled as the rep (see
+    ``app/routers/dev.py``'s sibling, the ``/r/:repId`` deep link on the frontend).
+    """
+    profile = db.profiles.get(profile_id)
+    if profile is None:
+        raise NotFoundError(f"Profile {profile_id} not found")
+
+    url = f"{base_url.rstrip('/')}/r/{profile_id}"
+    image = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage)
+    buffer = io.BytesIO()
+    image.save(buffer)
+    return buffer.getvalue()
 
 
 def _guard_admin_and_self(

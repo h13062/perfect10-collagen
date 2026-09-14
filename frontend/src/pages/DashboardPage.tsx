@@ -14,6 +14,7 @@ import {
 import { api } from '../lib/api'
 import { useResource } from '../lib/useResource'
 import { useChartColors } from '../lib/chartColors'
+import { useIsMobile } from '../hooks/useIsMobile'
 import { currency, shortDate } from '../lib/format'
 import { defaultPeriod, periodParams } from '../lib/period'
 import type { PeriodValue } from '../lib/period'
@@ -35,6 +36,7 @@ export function DashboardPage() {
   const [seriesMetric, setSeriesMetric] = useState<SeriesMetric>('revenue')
   const [leaderMetric, setLeaderMetric] = useState<LeaderMetric>('revenue')
   const colors = useChartColors()
+  const isMobile = useIsMobile()
 
   const fetchDashboard = useCallback(
     () => api.get<DashboardResponse>('/api/dashboard', periodParams(period)),
@@ -152,6 +154,22 @@ export function DashboardPage() {
             </div>
             {leaderboard.every((r) => r[leaderMetric] === 0) ? (
               <EmptyState title="No sales in this period." />
+            ) : isMobile ? (
+              // Bars are unreadable on a narrow screen - a ranked list instead.
+              <ul className="divide-y divide-border-subtle">
+                {leaderboard.map((r, i) => (
+                  <li key={r.rep_id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-4 text-xs text-content-muted">{i + 1}</span>
+                      <span className="text-sm font-medium">{r.rep_name}</span>
+                    </div>
+                    <div className="flex gap-4 text-right text-xs text-content-secondary">
+                      <span>{r.units} units</span>
+                      <span className="font-medium text-content">{fmt(r[leaderMetric], leaderMetric)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             ) : (
               <ResponsiveContainer width="100%" height={Math.max(160, leaderboard.length * 56)}>
                 <BarChart

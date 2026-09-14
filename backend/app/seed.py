@@ -12,6 +12,8 @@ from datetime import date, timedelta
 from app.config import get_settings
 from app.repositories.memory import MockDB
 from app.security import hash_password
+from app.services.commission_service import seed_default_schedule
+from app.services.mock_data import SEED_HISTORY_DAYS, SEED_RNG_SEED, generate_sales
 
 logger = logging.getLogger(__name__)
 
@@ -113,15 +115,18 @@ def _seed_customers(db: MockDB) -> list[str]:
 # Flavors confirmed on the storefront: California Peach, Alishan Lychee,
 # Matcha Latte. The rest are placeholders in the same style — replace with the
 # real names once known.
+# Stock is seeded high enough to cover ~4 months of demo sales
+# (see _seed_sales) with headroom left on the shelf. PANDAN stays deliberately
+# low so the low-stock flag has something to show.
 _MARINE_COLLAGEN_FLAVORS = [
-    ("PEACH", "California Peach", 420),      # confirmed
-    ("LYCHEE", "Alishan Lychee", 380),       # confirmed
-    ("MATCHA", "Matcha Latte", 95),          # confirmed
-    ("YUZU", "Yuzu Honey", 320),             # placeholder
-    ("MANGO", "Mango Pomelo", 260),          # placeholder
-    ("OSMANTHUS", "Osmanthus Oolong", 160),  # placeholder
+    ("PEACH", "California Peach", 1400),     # confirmed
+    ("LYCHEE", "Alishan Lychee", 1200),      # confirmed
+    ("MATCHA", "Matcha Latte", 900),         # confirmed
+    ("YUZU", "Yuzu Honey", 1000),            # placeholder
+    ("MANGO", "Mango Pomelo", 850),          # placeholder
+    ("OSMANTHUS", "Osmanthus Oolong", 700),  # placeholder
     ("PANDAN", "Coconut Pandan", 40),        # placeholder — seeded low for the demo
-    ("ROSELLE", "Roselle Hibiscus", 210),    # placeholder
+    ("ROSELLE", "Roselle Hibiscus", 800),    # placeholder
 ]
 
 # lumiPEARL — marine collagen + cultured pearl extract. "Coming soon" on the
@@ -167,41 +172,17 @@ def _seed_products(db: MockDB) -> list[dict]:
     return created
 
 
-def _seed_sales(db: MockDB, customer_ids: list[str], products: list[dict]) -> None:
-    rng = random.Random(42)
+def _seed_sales(db: MockDB) -> None:
+    """~4 months of random sales for the three seeded reps, anchored to today."""
     today = date.today()
-    rep_ids = [REP_DANA, REP_MILES, REP_PRIYA]
-    sellable = [p for p in products if p.get("is_active")]
-
-    order_seq = 1000
-    for day_offset in range(21, 0, -1):
-        sale_day = today - timedelta(days=day_offset)
-        # 0-3 orders per day
-        for _ in range(rng.randint(0, 3)):
-            order_seq += 1
-            order_id = f"SO-{order_seq}"
-            rep_id = rng.choice(rep_ids)
-            customer_id = rng.choice(customer_ids)
-            # 1-2 line items per order
-            for _ in range(rng.randint(1, 2)):
-                product = rng.choice(sellable)
-                live = db.products.get(product["id"])
-                if live is None or live["stock_qty"] <= 0:
-                    continue
-                quantity = min(rng.randint(1, 6), live["stock_qty"])
-                db.sales.create(
-                    {
-                        "order_id": order_id,
-                        "product_id": product["id"],
-                        "customer_id": customer_id,
-                        "rep_id": rep_id,
-                        "sale_date": sale_day.isoformat(),
-                        "quantity": quantity,
-                        "unit_price": product["wholesale_price"],  # wholesale snapshot
-                        "unit_cost": product["cost_price"],  # snapshot
-                    }
-                )
-                db.products.update(product["id"], {"stock_qty": live["stock_qty"] - quantity})
+    generate_sales(
+        db,
+        rep_ids=[REP_DANA, REP_MILES, REP_PRIYA],
+        start=today - timedelta(days=SEED_HISTORY_DAYS),
+        end=today - timedelta(days=1),  # leave "today" empty; the demo logs into it
+        rng=random.Random(SEED_RNG_SEED),
+        max_orders_per_day=2,
+    )
 
 
 def seed_database(db: MockDB, *, reset: bool = True) -> MockDB:
@@ -213,9 +194,10 @@ def seed_database(db: MockDB, *, reset: bool = True) -> MockDB:
         return db
 
     _seed_profiles(db)
-    customer_ids = _seed_customers(db)
-    products = _seed_products(db)
-    _seed_sales(db, customer_ids, products)
+    _seed_customers(db)
+    _seed_products(db)
+    seed_default_schedule(db)
+    _seed_sales(db)
     logger.info(
         "Seeded store: %d profiles, %d customers, %d products, %d sale line items",
         len(db.profiles.list()),
